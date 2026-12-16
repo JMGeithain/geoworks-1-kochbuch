@@ -1,0 +1,25 @@
+{
+  "backend": "ensemble12",
+  "cpu": "8086",
+  "kind": "application",
+  "long_name": "Kochbuch",
+  "name": "kochbuch",
+  "native_runtime_tested": false,
+  "schema": 1,
+  "sources": [
+    {
+      "language": "nasm",
+      "path": "kochbuch.nasm"
+    }
+  ],
+  "token": "G1KB",
+  "view": {
+    "height": 460,
+    "width": 640,
+    "max_width": 2048,
+    "max_height": 1536
+  },
+  "icon": {
+    "art": "icon.txt"
+  }
+}
