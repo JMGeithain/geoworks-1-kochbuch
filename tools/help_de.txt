@@ -1,0 +1,68 @@
+# Kochbuch Hilfe -> echtes Hilfefenster (tools/gen_helptext.py).
+# Zeilen: "H " Überschrift, "T " Text, "B " Aufzählung, "C " Fortsetzung
+# einer Aufzählung, "S " hervorgehobene Zeile, leere Zeile = Absatzende.
+# Das Textobjekt bricht die Zeilen selbst um, Absätze also in eine Zeile.
+S Zum Blättern in dieser Hilfe…
+B Die Bildlaufleiste rechts benutzen oder die Knöpfe Seite hoch und Seite runter unten im Fenster. Schließen geht mit dem Knopf Schließen oder der Taste Esc.
+H Übersicht
+T Das Kochbuch enthält 68 eingebaute Rezepte in neun Kategorien, dazu 6 Menüvorschläge, eine Gewürzkunde und eine Kräuterkunde mit je 16 Einträgen sowie eigene Rezepte, die in einer Datei mitwachsen, und eine Einkaufsliste mit Druckdatei.
+B Auf der Startseite eine Kategorie wählen und mit Eingabe oder Klick öffnen.
+B In der Liste öffnet Eingabe oder ein Klick den Eintrag, Esc geht zurück.
+B Jeder Bereich ist auch über die Menüs erreichbar: Datei, Kochbuch und Hilfe oben im Fenster.
+H Die neun Kategorien
+B Kalte Küche (7 Rezepte) und Suppen (6 Rezepte).
+B Salate (7 Rezepte) und sättigungsreiche Beilagen (7 Rezepte).
+B Gemüse (7 Rezepte): gebraten, gedünstet, geschmort und überbacken.
+B Fleisch – Braten – Kurzgebratenes – Soßen (15 Rezepte, in dieser Reihenfolge gegliedert; die Gruppe steht in der Liste hinter dem Titel).
+B Fischgerichte (6 Rezepte), Eintöpfe (6 Rezepte) und Desserts (7 Rezepte).
+H Rezept lesen
+T Ein geöffnetes Rezept zeigt Portionen, Zeit, die Zutaten mit Mengen, die vollständige Anleitung Schritt für Schritt bis zum Servieren und einen Tipp.
+B Mit der Bildlaufleiste rechts im Fenster blättern, oder mit Bild auf und Bild ab eine Seite vor und zurück.
+B Pfeile hoch und runter blättern zeilenweise, Pfeile links und rechts seitenweise.
+B Ein Klick in die obere oder untere Texthälfte blättert zurück oder vor.
+B Esc geht zurück zur Liste.
+H Menüvorschläge
+T Über Kochbuch und Menüvorschläge gibt es 6 komplette Menüs aus den vorhandenen Rezepten, mit Ablaufplan für die Zubereitung. Ein Menü wie ein Rezept öffnen und mit den Pfeilen oder Bild auf und Bild ab blättern.
+H Gewürzkunde und Kräuterkunde
+T Über Kochbuch und Gewürzkunde beziehungsweise Kräuterkunde gibt es je 16 Einträge mit Verwendung und Hinweisen. Auch sie lassen sich wie Rezepte öffnen, blättern und über die Suche finden.
+H Suche
+T Unten ein Wort eingeben und Eingabe drücken. Gesucht wird in Titeln, Zutaten und Anleitungen aller Rezepte, auch in Menüs, Gewürz- und Kräuterkunde und eigenen Rezepten.
+B Umlaute gehen auch als ae, oe, ue und ss, „Kaese“ findet also Käse.
+B Eingabe oder Klick öffnet einen Treffer, Esc geht zurück.
+B Esc bei angefangener Eingabe leert zuerst die Suche.
+B Die Rücktaste löscht das letzte Suchzeichen.
+H Einkaufsliste
+T Im Rezept übernimmt „Einkauf+“ alle Zutaten in die Einkaufsliste. Die Liste bleibt nach dem Neustart erhalten.
+B Eigene Einträge unten eintippen und Eingabe drücken.
+B Haken markiert Erledigtes, Löschen entfernt den gewählten Eintrag.
+B Über Datei und Einkaufsliste kommt man jederzeit zur Liste, auch ohne geöffnetes Rezept.
+H Druckdatei und Drucken
+T Das Kochbuch druckt nicht direkt. „Druckdatei“ in der Einkaufsliste oder über Datei und Druckdatei schreiben schreibt die Einkaufsliste als Textdatei KOCHEINK.TXT in den Ordner DOCUMENT, mit Haken.
+B Diese Datei im GeoManager doppelklicken (sie öffnet sich im Notizblock) oder in GeoWrite öffnen.
+B Dort über Datei und Drucken ausdrucken. So druckt der eingestellte GeoWorks-Drucker mit seinem Treiber.
+H Eigenes Rezept anlegen
+T Über Datei und Neues eigenes Rezept oder den Knopf „Neu“ ein eigenes Rezept anlegen: Titel, Kategorie als Zahl 1 bis 9, Portionen und Zeit, Zutaten und Anleitungsschritte jeweils mit Semikolon getrennt und einen Tipp. Eingabe geht ins nächste Feld.
+B 1 Kalte Küche, 2 Suppen, 3 Salate, 4 sättigungsreiche Beilagen, 5 Gemüse, 6 Fleisch und Soßen, 7 Fischgerichte, 8 Eintöpfe, 9 Desserts.
+B Gespeichert wird in der Datei EIGEN.DAT im Ordner DOCUMENT\KOCHBUCH.
+B Die Datei wächst mit jedem Rezept und bleibt nach dem Neustart erhalten.
+B Eine beschädigte EIGEN.DAT wird gemeldet und nicht überschrieben.
+H Eigene Rezepte
+T Über Kochbuch und Eigene Rezepte stehen alle eigenen Rezepte beieinander. Sie erscheinen zusätzlich in ihrer Kategorie und in der Suche und lassen sich wie eingebaute lesen und für die Einkaufsliste nutzen.
+H Menüs
+B Datei: Neues eigenes Rezept, Einkaufsliste, Druckdatei schreiben und Info über Kochbuch mit Logo (Esc schließt sie). Verlassen mit F3 beendet das Kochbuch.
+B Kochbuch: Startseite, Menüvorschläge, Gewürzkunde, Kräuterkunde und Eigene Rezepte.
+B Hilfe: Hilfe zum Kochbuch öffnet dieses Fenster, auch mit der Taste F1.
+H Tastatur
+B Eingabe: öffnen, Suche starten oder ins nächste Feld. Leertaste bei leerer Eingabe: Auswahl öffnen oder eine Seite vor.
+B Esc: zurück, Suche leeren, Fenster schließen.
+B Pfeile: Auswahl und blättern, links und rechts seitenweise. Bild auf und Bild ab: eine Seite blättern.
+B Rücktaste löscht in Suche, Liste und Rezepten. Umlaute ä ö ü und ß gehen überall.
+B F1: Hilfe. F3: Verlassen.
+H Dateien und Ordner
+T Das Programm KOCHBUCH.GEO gehört in den Ordner WORLD. Seine Daten legt es selbst im Ordner DOCUMENT\KOCHBUCH an, man muss nichts von Hand anlegen.
+B EIGEN.DAT: eigene Rezepte, wächst mit jedem Rezept.
+B EINKAUF.DAT: die Einkaufsliste, bleibt nach dem Neustart erhalten.
+B KOCHEINK.TXT: die Druckdatei der Einkaufsliste im Ordner DOCUMENT, zum Öffnen in Notizblock oder GeoWrite.
+H Grenzen
+B 68 eingebaute Rezepte, 6 Menüvorschläge und je 16 Einträge in Gewürz- und Kräuterkunde.
+B Kein direkter Ausdruck: Gedruckt wird über die Druckdatei KOCHEINK.TXT in Notizblock oder GeoWrite, damit der eingestellte GeoWorks-Drucker mit Treiber benutzt wird.
