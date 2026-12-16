@@ -1,12 +1,12 @@
 #!/bin/sh
-# Kochbuch 1.3 (GeoWorks 1) bauen: Daten erzeugen, Host-Tests, SDK-Build
+# Kochbuch 1.4 (GeoWorks 1) bauen: Daten erzeugen, Host-Tests, SDK-Build
 # plus Nachbearbeitung mit echtem Datei-/Kochbuch-/Hilfe-Menue,
 # Hilfefenster und Info-Dialog.
 # Aufruf: sh build.sh
 #   -> KOCHBUCH.GEO im Projektordner (gehoert auf dem Zielsystem nach WORLD)
 # Das SDK wird neben dem Projektordner gesucht (../pcgeos-1-sdk-v2);
 # mit SDK=/pfad/zu/pcgeos-1-sdk-v2 laesst sich ein anderer Ort angeben.
-# (Eine Versionsnummer kennt project.json nicht; 1.3 steht hier und in
+# (Eine Versionsnummer kennt project.json nicht; 1.4 steht hier und in
 # tools/postbuild.pl, die Anzeige im Info-Dialog macht der NASM-Teil.)
 set -eu
 cd "$(dirname "$0")"
@@ -38,5 +38,5 @@ python3 "$HERE/tools/gen_helptext.py" 70 74 "$HERE/out"
 SDK="$SDK" perl "$HERE/tools/postbuild.pl" \
     "$SDK/build/kochbuch/kochbuch.geo" "$HERE/KOCHBUCH.GEO" "$HERE/out"
 
-echo "Gebaut: Kochbuch 1.3, $HERE/KOCHBUCH.GEO ($(wc -c < "$HERE/KOCHBUCH.GEO") Byte)"
+echo "Gebaut: Kochbuch 1.4, $HERE/KOCHBUCH.GEO ($(wc -c < "$HERE/KOCHBUCH.GEO") Byte)"
 ls -l "$HERE/KOCHBUCH.GEO"

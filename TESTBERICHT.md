@@ -1,11 +1,52 @@
-# Testbericht Kochbuch 1.3 für GeoWorks 1
+# Testbericht Kochbuch 1.4 für GeoWorks 1
 
 Stand: 16. Dezember 2026 (spät). Geprüft in Basebox mit
 GeoWorks 1.2.8 deutsch in einer eigenen Kopie der
-Referenzumgebung (`~/workspace/kochbuch-test`, Display :98),
-ohne Dateien anderer Projekte anzufassen. Johannes zu 1.2:
-„Hilfe, ESC, Info-Menü bestens - auch hier ist die Schrift
-etwas zu groß“.
+Referenzumgebung (`~/workspace/kochbuch-test`, Display :98,
+800x600), ohne Dateien anderer Projekte anzufassen.
+Johannes zu 1.3: „Beim Kochbuch startet das Fenster auch
+etwas zu klein. Richtig wäre wie im zweiten Screenshot“
+(Hinweiszeile rechts abgeschnitten, Anzahlen eng am Rand).
+
+## Version 1.4 (16. Dezember 2026, spät)
+
+- `KOCHBUCH.GEO`: 65.096 Byte, SHA256
+  `257be7c9971e1e54d690a1af18f02fdcca4e9a8db809198e0704adae3eddc4f2`,
+  hashgleich mit der in Basebox getesteten Datei in WORLD
+  und mit `fertig/KOCHBUCH.GEO`. Host-Tests (`sh build.sh`)
+  alle bestanden.
+- Ursache: Der Fenstergroessen-Hinweis `0x4041` an der
+  Primary stand auf `0x8266`/`0x8266` = SpecWinSizeSpec
+  60 % × 60 % der Arbeitsfläche (PCT_60 = 0x266). Jetzt
+  `0x82CC`/`0x82CC` = 70 % × 70 % (PCT_70 = 0x2CC), wie
+  Johannes' groesser gezogene Groesse. 65 % Hoehe zeigte in
+  Basebox nur 12 der 13 Startzeilen, darum 70 %. Als
+  Verhaeltnis ragt das Fenster auf keinem Bildschirm
+  hinaus. Bevorzugte View-Groesse im neuen Objektbaum
+  720x500 (SDK-Grenze in project.json bleibt 640x460).
+  Schrift-Schwellen und -groessen exakt wie 1.3.
+- Kaltstart vom GeoManager-Icon (Screenshot
+  `vorschau/01-startseite.png`, saubere Daten): Fenster
+  ca. 568x434 von 800x600, alle 13 Startzeilen sichtbar,
+  Hinweiszeile vollstaendig, Anzahlen mit Abstand zur
+  Roll-Leiste, Suche-Feld und echte Knopfleiste ganz im
+  Fenster, keine Datei-Fehlermeldung. Zeichnet sofort
+  korrekt ohne Klick/Resize.
+- Regression in Basebox: Kategorie/Rezept geoeffnet,
+  Suche „kartoffel“ (13 Treffer sichtbar), Einkauf+
+  (EINKAUF.DAT angelegt), eigenes Rezept angelegt
+  (EIGEN.DAT 134 Byte), nach F3-Neustart unter Eigene
+  Rezepte (1) und Desserts (8) wiedergefunden, alte
+  Testdaten aus 1.3 (4 eigene Rezepte) wurden gelesen,
+  Datei-Menue mit „Info ueber Kochbuch“, Info mit Logo
+  und „Version 1.4“, Esc schliesst Info, Hilfe ueber
+  Hilfe-Menue geoeffnet und mit Esc geschlossen,
+  maximiert (alle 13 Zeilen, Knopfleiste vollstaendig)
+  und minimiert/wiederhergestellt.
+- Offen: F1 in Basebox weiter wirkungslos (Hilfe geht
+  ueber Menue); Startgroesse, Schrift und Farben auf
+  Johannes' System zu bestaetigen; Druck aus
+  Notizblock/GeoWrite und Umlaut-Tastatur wie bisher.
 
 ## Version 1.3 (16. Dezember 2026, spät)
 

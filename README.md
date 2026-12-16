@@ -1,4 +1,4 @@
-# Kochbuch 1.3 für GeoWorks 1
+# Kochbuch 1.4 für GeoWorks 1
 
 Kochbuch-App für GeoWorks 1 (Ensemble 1.2), gebaut mit dem
 pcgeos-1-sdk-v2, analog zum Backbuch. Alle Texte in Berkeley
@@ -38,6 +38,22 @@ Dazu 6 Menüvorschläge (komplette Menüs aus den vorhandenen
 Rezepten, mit Ablaufplan), eine Gewürzkunde mit 16 Einträgen
 und eine Kräuterkunde mit 16 Einträgen. Zusammen 106
 eingebaute Einträge.
+
+## Neu in 1.4
+
+Das Startfenster ist größer, weil es Johannes etwas zu klein
+startete (Hinweiszeile rechts abgeschnitten, Anzahlen eng an
+der Roll-Leiste): Der Fenstergroessen-Hinweis `0x4041` an der
+Primary steht jetzt auf 70 % × 70 % der Arbeitsfläche
+(SpecWinSizeSpec-Verhältnisse `0x82CC`/`0x82CC`) statt
+60 % × 60 % (`0x8266`). Als Verhältnis passt sich die
+Startgröße dem Bildschirm an und ragt nie über ihn hinaus.
+Alle 13 Startzeilen sind sichtbar, die Hinweiszeile ist
+vollständig, Suche-Feld und echte Knopfleiste passen ganz
+ins Fenster. Schrift exakt wie 1.3, Infobox unverändert nur
+mit „Version 1.4“, Hilfe, Esc, Menüs, echte Knöpfe und
+Rollbalken erhalten, Daten aus 1.0 bis 1.3 unverändert
+lesbar.
 
 ## Neu in 1.3
 

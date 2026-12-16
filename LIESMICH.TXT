@@ -1,4 +1,4 @@
-Kochbuch 1.3 fuer GeoWorks 1
+Kochbuch 1.4 fuer GeoWorks 1
 ============================
 
 Installation
@@ -56,6 +56,12 @@ Kategorien fuer eigene Rezepte:
 1 Kalte Kueche, 2 Suppen, 3 Salate, 4 Saettigungsreiche
 Beilagen, 5 Gemuese, 6 Fleisch - Braten - Kurzgebratenes -
 Sossen, 7 Fischgerichte, 8 Eintopfe, 9 Desserts.
+
+Neu in 1.4: groesseres Startfenster (70% x 70% der
+Arbeitsflaeche statt 60% x 60%), alle 13 Startzeilen und die
+Hinweiszeile vollstaendig sichtbar. Schrift wie 1.3,
+Infobox/Menues/Knoepfe/Hilfe unveraendert, Info zeigt
+Version 1.4. Daten aus 1.0 bis 1.3 bleiben erhalten.
 
 Neu in 1.3: Inhaltsschrift eine Stufe kleiner (Berkeley
 10/11/12/14 statt 11/12/14/15 Punkt, Zeilenhoehe +6 statt

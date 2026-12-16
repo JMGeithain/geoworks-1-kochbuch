@@ -1,5 +1,5 @@
 #!/usr/bin/perl
-# Nachbearbeitung fuer Kochbuch 1.3 (GeoWorks 1, Ensemble-1.2-Profil des
+# Nachbearbeitung fuer Kochbuch 1.4 (GeoWorks 1, Ensemble-1.2-Profil des
 # pcgeos-1-sdk-v2). Das SDK baut nur ein minimales Fenster (Primary, Titel,
 # View). Dieses Skript ersetzt danach die Ressource 3 (den Interface-Block)
 # durch einen erweiterten, echten Objektbaum der Oberflaeche:
@@ -111,7 +111,8 @@ die "Methodentabelle ($nm Methoden) ragt in die Variablen ab 0x88\n"
 # Primary ihre eigenen, groesseren Hinweise in Chunk 0x9E (Tetris-Muster,
 # siehe unten). Der alte window_hint wuerde also nur mit dem neuen Baum
 # kollidieren und ist darum wie beim Backbuch entfernt. Die View ist
-# 640x460 gross, ihre Hoechstgroesse kommt aus max_width/max_height
+# 640x460 gross (SDK-Grenze 640x480), ihre Hoechstgroesse kommt aus
+# max_width/max_height
 # (2048/1536) in die Felder 0x36/0x38 - genau diese Werte ueberschreibt
 # der neue Objektbaum unten wieder mit 10000, der Check muss sie aber
 # kennen, weil sie in der SDK-Ausgabe stehen. build_objects ist dieselbe
@@ -194,7 +195,10 @@ set16(\$primary, 0x1e, 0x80);
 $chunks{0x24} = [$primary, 3];
 $chunks{0x26} = [text_moniker($g->{long_name}), 2];
 
-# Haupt-View (GenView, Ordinal 75), 640x460: Geschwister ist das
+# Haupt-View (GenView, Ordinal 75), bevorzugt 720x500 (seit 1.4;
+# das SDK laesst in project.json nur 640x480 zu, der neue Baum hier
+# darf groesser sein, die Primary startet per 0x4041-Verhaeltnis):
+# Geschwister ist das
 # Datei-Menue, Hinweise in 0x2A. Die Felder entsprechen der SDK-View,
 # aber mit den Rollbalken-Attributen des PDF-Betrachters (0x2E=0xF830,
 # 0x30=0x8080), Hoechstgroesse 10000x10000 (waechst mit dem Fenster),
@@ -203,20 +207,20 @@ $chunks{0x26} = [text_moniker($g->{long_name}), 2];
 # Dokumentgroesse setzt.
 # Schrittweite senkrecht: eine Textzeile des Kochbuchs. Anders als beim
 # Backbuch (17) ist die Zeilenhoehe hier seit 1.3 Schriftgroesse + 6
-# (ST_LH in kochbuch.nasm); bei der Startbreite 640 ist die Schrift
+# (ST_LH in kochbuch.nasm); bei der Startbreite 720 ist die Schrift
 # 12 Punkt, die Zeile also 18 hoch. Darum 18 statt 17 (1.2: 22).
 {
     my $v = base(75, sibling => [0xa6, SAME_BLOCK], hints => 0x2a);
     $v .= "\0" x (71 - length($v));
     my %f = (0x20 => 1, 0x24 => 1, 0x2a => 15, 0x2e => 0xf830, 0x30 => 0x8080,
-             0x32 => 640, 0x34 => 460, 0x36 => 10000, 0x38 => 10000,
+             0x32 => 720, 0x34 => 500, 0x36 => 10000, 0x38 => 10000,
              0x3a => 10, 0x3c => 18, 0x3e => 20, 0x40 => 15, 0x44 => 0x1000);
     set16(\$v, $_, $f{$_}) for keys %f;
     substr($v, 0x46, 1) = pack('C', 1);
     $chunks{0x28} = [$v, 7];
 }
 # Expand-Hinweise der View (0x4015/0x4014 wie PDF-Betrachter): Die View
-# fuellt das Fenster auch maximiert aus, statt auf 640x460 stehenzubleiben.
+# fuellt das Fenster auch maximiert aus, statt auf 720x500 stehenzubleiben.
 $chunks{0x2a} = [pack('v4', 0x4015, 4, 0x4014, 4), 2];
 
 # Datei-Menue: Gruppe (GenInteraction, Ordinal 80, Attribut 2 = Menue),
@@ -402,8 +406,21 @@ for my $i (0..6) {
 # Hinweis 0x4041. Damit laesst sich das Hauptfenster vergroessern und
 # maximieren, und die View waechst mit. Sie ersetzen den window_hint
 # [7, 2] aus project.json von 1.0 (siehe Sicherheitsnetz oben).
+# Die letzten beiden Werte des 0x4041-Hinweises sind SpecWinSizeSpec-
+# Verhaeltnisse (SWSS_RATIO 0x8000 | PCT_x, PCT_100 = 0x3FF) fuer
+# Breite und Hoehe der Arbeitsflaeche: 0x8266 = 60%. Johannes meldete
+# zu 1.3, das Fenster starte etwas zu klein (Hinweiszeile rechts
+# abgeschnitten, Anzahlen eng an der Roll-Leiste); richtig sei die
+# von ihm groesser gezogene Groesse (ca. 70% breit auf seiner
+# 1024er-Arbeitsflaeche). Darum seit 1.4: 0x82CC = 70% Breite
+# (PCT_70 = 0x2CC) und 70% Hoehe - die Hoehe ebenfalls 70, damit
+# auch auf 800x600 alle 13 Startzeilen sichtbar sind (65% zeigte
+# in Basebox nur 12). Als
+# Verhaeltnis waechst/schrumpft das Startfenster mit dem Bildschirm
+# und ragt nie ueber ihn hinaus; Schriftgroessen-Schwellen in
+# kochbuch.nasm bleiben wie 1.3, bei Johannes bleibt es 12 Punkt.
 $chunks{0x9e} = [pack('v16', 0x4014, 4, 0x4015, 4, 0x4037, 4, 0x402c, 4,
-                      0x4041, 16, 0x0007, 0, 0, 0, 0x8266, 0x8266), 2];
+                      0x4041, 16, 0x0007, 0, 0, 0, 0x82cc, 0x82cc), 2];
 
 # Blockgroesse aus dem letzten Chunk 0xA4: Die Chunk-Tabelle beginnt bei
 # 0x20, jeder Chunk belegt einen Eintrag; die Anzahl muss gerade sein

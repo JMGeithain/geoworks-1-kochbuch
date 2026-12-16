@@ -1,5 +1,10 @@
 ; SPDX-License-Identifier: MIT
-; Kochbuch 1.3 fuer GeoWorks Ensemble 1.2 (pcgeos-1-sdk-v2)
+; Kochbuch 1.4 fuer GeoWorks Ensemble 1.2 (pcgeos-1-sdk-v2)
+; 1.4: groesseres Startfenster (Johannes: Fenster startet
+; etwas zu klein, Hinweiszeile rechts abgeschnitten) -
+; Fenstergroessen-Hinweis in tools/postbuild.pl jetzt
+; 70% x 70% der Arbeitsflaeche statt 60% x 60%, Schrift
+; exakt wie 1.3, Infobox unveraendert, nur Version 1.4.
 ; 1.3: Inhaltsschrift eine Stufe kleiner (Johannes: Schrift
 ; etwas zu gross), Hilfe kleiner, Status-Hinweise gekuerzt,
 ; damit sie im kleinen Fenster nicht rechts abgeschnitten
@@ -5405,7 +5410,7 @@ str_add_hint: db 'Einkauf+ geht im ge',0x9a,'ffneten Rezept.',0
 str_nur_shop: db 'Das geht in der Einkaufsliste.',0
 str_nur_edit: db 'Speichern geht beim neuen Rezept.',0
 str_kochbuch: db 75,111,99,104,98,117,99,104,0
-str_info_version: db 'Version 1.3 f',0x9f,'r GeoWorks Ensemble 1.*',0
+str_info_version: db 'Version 1.4 f',0x9f,'r GeoWorks Ensemble 1.*',0
 str_info1: db '68 Rezepte in neun Kategorien, dazu',0
 str_info2: db 'Men',0x9f,'vorschl',0x8a,'ge, Gew',0x9f,'rz- und Kr',0x8a,'uterkunde.',0
 str_info3: db 'Einkaufsliste mit Druckdatei, eigene Rezepte',0
