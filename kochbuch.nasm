@@ -30,6 +30,19 @@
 ; Drucken ueber den Spooler - das SDK belegt keine Druck-API.
 ; Alle Texte in Berkeley (Font-ID 0202h). Umlaute als GEOS-Bytes
 ; (ae=8Ah oe=9Ah ue=9Fh Ae=80h Oe=85h Ue=86h sz=A7h).
+; ------------------------------------------------------------------
+; Lesehilfe: Eine einzige NASM-Datei fuer das ganze Programm. ensemble12.inc
+; (SDK) liefert G1_METHOD/G1_FINISH und KCALL; Menues, Knoepfe, GenView und
+; Hilfe-Dialog baut tools/postbuild.pl in den Objektbaum, diese Datei
+; enthaelt nur die Logik dahinter. Ablauf: app_open initialisiert einmalig
+; (init_state entpackt die Rezepte aus data.inc, laedt EIGEN.DAT und
+; EINKAUF.DAT), danach zeichnet view_exposed/draw_all je nach ST_MODE eine
+; von sechs Ansichten; kbd_char, start_select (Klick) und menu_action
+; (Menue/Knoepfe) aendern Zustand und loesen redraw_full aus. Zustand steht
+; im DGROUP ab 88h (ST_*), grosse Daten in drei fest gesperrten Puffern
+; BUF1/BUF2 (eingebaute Rezepte) und BUF3 (eigene Rezepte, Einkaufsliste,
+; Detailtext, Scratch).
+; ------------------------------------------------------------------
 %include "ensemble12.inc"
 %define PROCESS_CLASS 0x40
 %define FONT_BERKELEY 0x0202
@@ -39,6 +52,9 @@
 %define COL_DGREY 8
 %define COL_HILITE 14
 %define COL_WHITE 15
+; Ansichten (ST_MODE). MODE_HELP hat kein eigenes Zeichnen mehr: die Hilfe
+; ist ein echter Dialog (open_help), der Wert bleibt nur fuer Titel/Scroll-
+; Verzweigungen aus frueheren Fassungen.
 %define MODE_HOME 0
 %define MODE_LIST 1
 %define MODE_DETAIL 2
@@ -66,6 +82,10 @@
 %define ED_TIPP 0x7780
 %define SCR_LINE 0x7800
 ; Zustand im DGROUP ab 88h
+; Zustandsblock im DGROUP: Fenster-/GState-Griff, Fenstermasse,
+; Modus/Kategorie/Feld, Eingabelaenge. ST_MAGIC (A5h, willkuerlich
+; gewaehltes Kennbyte ohne weitere Bedeutung) zeigt, ob init_state schon
+; lief, damit ein zweites Oeffnen nichts zuruecksetzt.
 %define ST_WIN 0x88
 %define ST_GSTATE 0x8a
 %define ST_W 0x8c
@@ -162,6 +182,11 @@
 %define ST_T5 0xf0
 %define ST_T6 0xf2
 
+; Methodentabelle: Nachrichten-Nummer -> Einsprung. Oeffnen/ Schliessen der
+; App, Meta-Anbindung, Expose/Schliessen der View, Tastatur, Klick
+; (StartSelect), Timer-Attrappe und die eigene Nachricht 0C10h, mit der
+; Menuepunkte und Knoepfe (Chunk in DX) aus dem postbuild-Objektbaum hier
+; ankommen.
 G1_METHOD 0x0a01, app_open
 G1_METHOD 0x0a03, app_close
 G1_METHOD 0x0004, meta_attach
@@ -172,6 +197,10 @@ G1_METHOD 0x00c3, start_select
 G1_METHOD 0x0b00, dummy_tick
 G1_METHOD 0x0c10, menu_action
 
+; App oeffnen: DS auf das eigene Datensegment (ES beim Eintritt), Register
+; sichern, weil init_state sie veraendert. Nur beim ersten Oeffnen
+; initialisieren; danach in jedem Fall an die Oberklasse weitergeben (KCALL
+; 489), die das Fenster aufbaut.
 app_open:
  push es
  pop ds
@@ -197,6 +226,9 @@ app_open:
  retf
 dummy_tick:
  retf
+; App schliessen: Fenstergriff vergessen, damit redraw_full danach nichts
+; mehr in ein totes Fenster zeichnet. CX=0 ist die Rueckmeldung an die
+; Oberklasse (kein Veto).
 app_close:
  mov word [ST_WIN],0
  xor cx,cx
@@ -205,6 +237,9 @@ meta_attach:
  mov di,PROCESS_CLASS
  KCALL 489
  retf
+; Eine View wurde geschlossen. Ist die Infobox offen, war es ihre View:
+; Info-Zustand loeschen, Hauptfenstergriff behalten. Sonst war es das
+; Hauptfenster und ST_WIN wird ungueltig.
 view_closed:
  cmp byte [ST_INFO],0
  je .main
@@ -217,6 +252,11 @@ view_closed:
  mov di,PROCESS_CLASS
  KCALL 489
  retf
+; Neuzeichnen angefordert (Expose). Zwei moegliche Fenster: Infobox
+; (ST_INFO, Griff in ST_INFOWIN, beim ersten Expose erst aus CX uebernommen)
+; oder Hauptfenster. Ablauf je Fenster: GState holen (211), Zeichnen
+; beginnen (446), eigenes Bild malen, Zeichnen beenden (447), GState
+; freigeben (212).
 view_exposed:
  push es
  pop ds
@@ -252,6 +292,9 @@ view_exposed:
  mov di,[ST_GSTATE]
  KCALL 212
  retf
+; Interner Neuzeichnen-Einstieg nach jeder Zustandsaenderung: wie
+; view_exposed, aber ohne Begin/End-Paar (446/447), weil draw_all hier
+; direkt und nicht aus einem Expose laeuft.
 redraw_full:
  push bx
  push cx
@@ -274,6 +317,10 @@ redraw_full:
  pop bx
  ret
 
+; Einmalige Initialisierung: Startansicht, Schriftgroessen, angenommene
+; Fenstergroesse 640x460 (draw_all misst spaeter echt nach; die Werte sind
+; nur Startannahme ohne Herleitung), Scroll-/Info-Zustand und Zaehler auf
+; null.
 init_state:
  mov byte [ST_MODE],MODE_HOME
  mov byte [ST_CAT],0
@@ -304,6 +351,11 @@ init_state:
  mov [ST_LASTKEY_CS],ax
  mov [ST_LASTKEY_CS+2],ax
  ; Drei Puffer fest+gesperrt, nie MemUnlock (GeoBibel-Lehre)
+; Drei Puffer anfordern (KCALL 0 = MemAlloc): BUF1/BUF2 je 0F000h Byte fuer
+; die entpackten Rezeptdaten ab Offset 1000h, BUF3 8000h Byte fuer eigene
+; Rezepte/Einkauf/Detail/Scratch. CX=0C080h sind die Alloc-Flags (fest und
+; gesperrt); die Puffer werden nie entsperrt oder freigegeben, weil sonst
+; Segmente wandern koennten (GeoBibel-Lehre, s. u.).
  mov ax,0xf000
  mov cx,0xc080
  KCALL 0
@@ -325,6 +377,10 @@ init_state:
  call status_clear
  call input_clear
  ; Rezeptdaten entpacken und Kopf pruefen
+; Beide komprimierten Datenbloecke aus data.inc in ihre Puffer entpacken;
+; Fehler (CF) oder falscher Kopf ("KB", Version 1, Eintragszahl je Block)
+; setzen ST_DATOK=3, Speichermangel 2. draw_all zeigt dann nur den
+; Fehlerbildschirm statt zu raten.
  mov si,data1_comp
  mov di,0x1000
  mov cx,DATA1_COMP_LEN
@@ -371,6 +427,14 @@ init_state:
 
 ; LZ77: SI=Quelle im CS, DI=Ziel in Segment AX, CX=komp., DX=roh.
 ; Steuerbyte <128 Literal, >=128 Match (GeoBibel-Format).
+; LZ77-Entpacker (GeoBibel-Format). Register: SI Quelle im CS, DI Zieloffset
+; in Segment AX, CX komprimierte, DX rohe Laenge. Auf dem Stack liegen
+; Zielende [bp-14] und Quellenende [bp-16] als harte Grenzen: Jede Laenge
+; wird vor dem Kopieren gegen beide Enden geprueft, damit beschaedigte Daten
+; nur CF=1 liefern statt ueber den Puffer hinaus zu schreiben. Steuerbyte
+; <128: Literalblock (Byte+1 Rohbytes folgen). Steuerbyte >=128: Match,
+; untere 4 Bit Laenge-3, obere 3 Bit plus Folgebyte bilden den Rueckwaerts-
+; Offset 1..2048.
 lz77_decompress:
  push bp
  mov bp,sp
@@ -407,6 +471,8 @@ lz77_decompress:
  sub bx,si
  cmp cx,bx
  ja .err
+; Literal-Schleife: Byte fuer Byte aus dem CS ins Zielsegment, CX wurde
+; vorher gegen Quell- und Zielrest geprueft.
 .lit:
  mov al,[cs:si]
  inc si
@@ -414,6 +480,11 @@ lz77_decompress:
  inc di
  loop .lit
  jmp .loop
+; Match: Laenge aus den unteren 4 Bit (+3, also 3..18), Offset aus den
+; oberen 3 Bit und dem Folgebyte (+1, also 1..2048). Geprueft wird: Quelle
+; nicht vor Zielanfang (sonst laese man uninitialisierten Puffer) und Laenge
+; passt in den Zielrest. Kopiert wird vorwaerts, Ueberlappung ist erlaubt
+; und noetig (so entstehen laengere Wiederholungen aus kurzen Mustern).
 .match:
  cmp si,[bp-16]
  jae .err
@@ -482,6 +553,10 @@ lz77_decompress:
 
 ; ---------------------------------------------------------- Datei-Zugriff
 ; Verzeichnisse anlegen (Fehler "existiert" ignorieren)
+; DOCUMENT\KOCHBUCH auf den Laufwerken der dir_table anlegen (DOS 39h).
+; Fehler werden bewusst ignoriert: "existiert schon" ist der Normalfall, und
+; ob wirklich schreibbar ist, zeigt spaeter der erste Schreibversuch mit
+; ehrlicher Meldung.
 ensure_dirs:
  push bx
  push cx
@@ -511,6 +586,11 @@ ensure_dirs:
 
 ; Datei lesen: SI=Pfadtabelle CS, DI=Zieloffset BUF3, CX=max.
 ; Rueckgabe AX=Laenge, CF=1 wenn nirgends lesbar.
+; Datei ueber eine Pfadtabelle lesen (SI: Wortliste im CS, 0-terminiert; DI
+; Zieloffset in BUF3, CX Hoechstlaenge). ; Gelesen wird in 800h-Bloecken
+; ohne Seek (bewusst wie bei GeoBibel: ganze kleine Datei, kein Dateizeiger-
+; Trick); SI zaehlt die gelesenen Bytes, Rueckgabe AX=Laenge. CF=1 heisst:
+; kein Pfad lesbar (Datei fehlt oder Fehler).
 read_file:
  push bp
  mov bp,sp
@@ -540,6 +620,9 @@ read_file:
  mov bx,ax                       ; Handle
  mov di,[bp-4]
  xor si,si                       ; gelesen gesamt in SI
+; Leseschleife: Restplatz (max minus schon gelesen) auf 800h kappen, DOS 3Fh
+; liest nach BUF3:DI. AX=0 ist EOF, CF ein Lesefehler: Handle schliessen und
+; CF=1 melden, damit halb gelesene Daten nicht als gueltig gelten.
 .read_loop:
  mov cx,[bp-6]
  sub cx,si
@@ -586,6 +669,10 @@ read_file:
 
 ; Datei schreiben (erzeugen/ueberschreiben): SI=Pfadtabelle CS,
 ; DI=Quelloffset BUF3, CX=Laenge. CF=1 bei Fehler auf allen Pfaden.
+; Gegenstueck zum Lesen: Datei erzeugen/ueberschreiben (DOS 3Ch) auf dem
+; ersten Pfad, der sich oeffnen laesst, Inhalt aus BUF3:DI, CX Byte,
+; ebenfalls in 800h-Bloecken. Kurze Schreibmenge (AX<>CX, Platte voll)
+; zaehlt als Fehler.
 write_file:
  push bp
  mov bp,sp
@@ -658,6 +745,11 @@ write_file:
 ; Eigene Rezepte laden + zaehlen + validieren.
 ; Format: "KOCHBUCH1\n" dann je Rezept "@\n<kat>\n<titel>\n<info>\n
 ; <zutaten ;>\n<schritte ;>\n<tipp>\n" (GEOS-Zeichensatz).
+; Eigene Rezepte (EIGEN.DAT) laden und pruefen. Fehlt die Datei oder ist sie
+; leer, ist das kein Fehler (noch keine eigenen Rezepte). Sonst muessen
+; Kennung "KOCHBUCH1" und die Struktur (count_own) stimmen; bei Schaden wird
+; ST_OWNCORRUPT gesetzt und die Datei nie ueberschrieben, damit der Nutzer
+; seine Daten von Hand retten kann.
 load_own:
  push bx
  push cx
@@ -708,6 +800,11 @@ load_own:
  ret
 
 ; Rekorde in OWN-Puffer zaehlen, Struktur pruefen. CF=1 beschaedigt.
+; Rekorde zaehlen und Struktur pruefen: je Rezept "@\n" plus sechs
+; \n-abgeschlossene Felder, Feld 0 eine Ziffer 1..9. Grenzen: Feld
+; hoechstens 600 Byte, hoechstens 200 Rezepte (Schutzwerte ohne
+; dokumentierte Herleitung; sie halten den Parser in jedem Fall innerhalb
+; des Puffers). CF=1 = Schaden.
 count_own:
  push bx
  push cx
@@ -734,6 +831,10 @@ count_own:
  mov cx,6
 .field_loop:
  xor dx,dx                       ; Feldlaenge
+; Innere Schleife: ein Feld bis zum \n abtasten, Laenge in DX mitzaehlen und
+; gegen Pufferende und 600-Byte-Grenze pruefen. Eintrag bis zum naechsten
+; Semikolon oder Listenende abtasten; danach Praefix und Eintrag ausgeben,
+; Nummer erhoehen und hinter dem Semikolon weitermachen.
 .scan:
  cmp si,di
  jae .bad
@@ -777,6 +878,10 @@ count_own:
 
 ; Feld eines eigenen Rezepts: AX=Index, BL=Feld 0..5.
 ; Rueckgabe SI=Offset BUF3, CX=Laenge (ohne \n), CF=1 nicht gefunden.
+; Feld BL (0..5) des eigenen Rezepts AX heraussuchen, ohne etwas zu
+; kopieren: Rekorde und darin Felder der Reihe nach ueberspringen, bis Index
+; und Feldnummer passen. Rueckgabe SI/CX = Offset/Laenge in BUF3 (ohne \n),
+; CF=1 nicht gefunden.
 own_field:
  push bp
  mov bp,sp
@@ -845,6 +950,8 @@ own_field:
  ret
 
 ; Einkaufsliste laden: Zeilen "[ ] Text" / "[x] Text"
+; Einkaufsliste (EINKAUF.DAT) laden; fehlt sie, startet die Liste leer.
+; Zeilenformat "[ ] Text" bzw. "[x] Text".
 load_shop:
  push bx
  push cx
@@ -866,6 +973,10 @@ load_shop:
  pop bx
  ret
 
+; Einkaufszeilen zaehlen: Jede Zeile muss mit "[" beginnen. Anders als bei
+; EIGEN.DAT wird hier nicht hart abgebrochen: Ab der ersten kaputten Zeile
+; wird der Rest verworfen und ST_SHOPLEN auf den gueltigen Anfang gekuerzt,
+; weil eine Einkaufsliste eher wegwerfbar ist als eigene Rezepte.
 count_shop:
  push bx
  push si
@@ -904,6 +1015,8 @@ count_shop:
  pop bx
  ret
 
+; Einkaufsliste bzw. eigene Rezepte als ganze Datei zurueck-schreiben
+; (write_file probiert die Schreib-Pfade durch).
 save_shop:
  push si
  push di
@@ -929,6 +1042,7 @@ save_own:
  pop di
  pop si
  ret
+; Flaechenfarbe AL setzen (GrSetAreaColor).
 set_color:                        ; AL = Palettenindex (Flaechenfarbe)
  push ax
  push bx
@@ -949,6 +1063,10 @@ set_color:                        ; AL = Palettenindex (Flaechenfarbe)
  pop ax
  ret
 
+; Rechteck fuellen: AX/BX linke obere Ecke, CX/DX Breite/ Hoehe in
+; Dokumentkoordinaten. Der View-Ursprung (ST_ORGX/ ST_ORGY, Scrollposition)
+; wird addiert und aus Breite/Hoehe die rechte untere Ecke fuer GrFillRect
+; gebildet.
 fill_rect:                        ; AX=x BX=y CX=Breite DX=Hoehe, Farbe gesetzt
  push bp
  push si
@@ -964,6 +1082,10 @@ fill_rect:                        ; AX=x BX=y CX=Breite DX=Hoehe, Farbe gesetzt
  pop bp
  ret
 
+; Rahmen aus vier 1-Pixel-Rechtecken (oben, unten, links, rechts), weil es
+; keinen eigenen Rahmen-Aufruf gibt, der zur Flaechenfarbe passt. Die vier
+; Masse liegen auf dem Stack ([bp-2]..[bp-8]), weil fill_rect Register
+; frisst.
 draw_frame:                       ; AX=x BX=y CX=Breite DX=Hoehe, Farbe gesetzt
  push bp
  mov bp,sp
@@ -1001,6 +1123,9 @@ draw_frame:                       ; AX=x BX=y CX=Breite DX=Hoehe, Farbe gesetzt
 ; ST_TX/ST_TY = linke obere Ecke der Textzeile, ST_TCOL = Farbe,
 ; ST_FSIZE = Punktgroesse. GrDrawText bekommt TY unveraendert
 ; (y = Oberkante der Glyphen, in den anderen Apps geprueft).
+; Berkeley in ST_FSIZE Punkt und Textfarbe ST_TCOL einstellen; vor jedem
+; Textstueck aufgerufen, damit keine Routine sich auf eine von der vorigen
+; hinterlassene Schrift verlassen muss.
 set_text_font:
  push ax
  push cx
@@ -1024,6 +1149,10 @@ set_text_font:
 
 ; Zeichenbreite in Prozent der Punktgroesse (Serifenschrift-Schaetzung,
 ; Gross-/Kleinbuchstaben, Umlaute, Ziffern, Satzzeichen).
+; Geschaetzte Zeichenbreite in Prozent der Punktgroesse. Die Tabellen
+; width_caps/width_lower und die Satzzeichen-Werte sind
+; Erfahrungs-/Schaetzwerte ohne vermessene Quelle (keine Font-Metrik im
+; SDK); pct_to_px korrigiert pauschal.
 char_width_pct:                   ; AL = Zeichen -> AX = Prozent
  push bx
  cmp al,'A'
@@ -1140,6 +1269,9 @@ char_width_pct:                   ; AL = Zeichen -> AX = Prozent
 
 ; Prozent-Summe -> Pixel: AX=Prozent -> AX=Pixel (inkl. 25% Korrektur,
 ; Berkeley ist deutlich breiter als die Schaetztabelle)
+; Prozent-Summe in Pixel: Prozent mal Punktgroesse durch 100, plus ein
+; Viertel als Korrektur, weil Berkeley breiter ist als die Schaetztabelle
+; (gemessener Erfahrungswert, s. o.).
 pct_to_px:
  push bx
  push cx
@@ -1161,6 +1293,8 @@ pct_to_px:
  ret
 
 ; Breite eines ASCIIZ-Textes im Codesegment: SI -> AX Pixel, SI bleibt
+; Breite eines NUL-Textes im CS in Pixeln: Prozentwerte aller Zeichen
+; summieren (CX), dann einmal in Pixel umrechnen.
 text_width_cs:
  push bx
  push cx
@@ -1187,6 +1321,9 @@ text_width_cs:
  ret
 
 ; Breite eines Pufferausschnitts: SI=Offset, CX=Laenge -> AX Pixel
+; Wie text_width_cs, aber fuer einen Ausschnitt SI/CX in dem Segment
+; ST_TXSEG (BUF3 oder Rezeptpuffer). DX sammelt die Prozent-Summe, weil CX
+; als Schleifenzaehler dient.
 text_width_buf:
  push bx
  push cx
@@ -1218,6 +1355,9 @@ text_width_buf:
  ret
 
 ; ASCIIZ-Text im Codesegment zeichnen: SI, Cursor rueckt vor
+; CS-Text an ST_TX/ST_TY zeichnen (GrDrawText, CX=0 heisst NUL-terminiert)
+; und ST_TX um die geschaetzte Breite weiterruecken, damit Folgetext direkt
+; anschliesst.
 text_str:
  push si
  push di
@@ -1242,6 +1382,8 @@ text_str:
  ret
 
 ; Pufferausschnitt zeichnen: SI=Offset im Puffer, CX=Laenge (>0)
+; Pufferausschnitt SI/CX aus ST_TXSEG zeichnen; gleiche Cursor-Logik wie
+; text_str.
 text_buf:
  push si
  push di
@@ -1268,6 +1410,8 @@ text_buf:
  ret
 
 ; ASCIIZ-Text im Puffer zeichnen: SI=Offset
+; NUL-Text im Puffer zeichnen: erst Laenge suchen (hoechstens 200 Zeichen
+; als Schutz gegen fehlende Terminierung), dann an text_buf uebergeben.
 text_bufz:
  push si
  push cx
@@ -1292,6 +1436,9 @@ text_bufz:
  pop si
  ret
 
+; Einzelnes Zeichen AL zeichnen: Das Zeichen plus NUL liegt kurz auf dem
+; Stack, DS zeigt dafuer auf SS, so braucht es keinen eigenen Ein-Zeichen-
+; Puffer. Cursor rueckt wie sonst.
 text_char:                        ; AL = einzelnes Zeichen
  push bp
  mov bp,sp
@@ -1323,6 +1470,9 @@ text_char:                        ; AL = einzelnes Zeichen
  pop bp
  ret
 
+; Zahl AX dezimal ohne fuehrende Nullen: wiederholt durch 10 teilen, Reste
+; (Ziffern rueckwaerts) auf den Stack legen, dann in richtiger Reihenfolge
+; als Zeichen ausgeben.
 text_num:                         ; AX = Zahl dezimal ohne fuehrende Nullen
  push bx
  push cx
@@ -1356,6 +1506,10 @@ text_num:                         ; AX = Zahl dezimal ohne fuehrende Nullen
 ; Wortweiser Umbruch; zu lange Woerter werden zeichenweise getrennt.
 
 ; ---------------------------------------------------------- Status/Eingabe
+; Statustext (CS, SI) in den Statuspuffer kopieren, auf 120 Zeichen begrenzt
+; und immer NUL-terminiert. draw_bottom zeigt ihn statt des Modus-Hinweises,
+; solange er nicht leer ist; ST_STATUSCOL setzt der Aufrufer (rot bei
+; Fehlern).
 set_status:
  push si
  push di
@@ -1396,6 +1550,9 @@ input_clear:
 
 ; ---------------------------------------------------------- Eintraege
 ; Eingebauter Eintrag AX -> ST_ESEG/ST_EOFF (Tabellenoffset)
+; Eingebauten Eintrag AX in der Tabelle finden: Die ersten ENTRY_COUNT1
+; Eintraege liegen in BUF1, der Rest in BUF2; je Eintrag 10 Byte ab Offset
+; 1008h (hinter dem Dateikopf).
 entry_locate:
  push ax
  push bx
@@ -1423,6 +1580,8 @@ entry_locate:
  ret
 
 ; Kategorie eines eingebauten Eintrags AX -> AL
+; Kategorie-Byte eines eingebauten Eintrags lesen (Offset +8 im
+; Tabelleneintrag), fuer Listenaufbau und Zaehlen.
 entry_cat:
  push bx
  push es
@@ -1436,6 +1595,13 @@ entry_cat:
 
 ; Listenindex SCR_LIST mit Eintraegen der Kategorie ST_CAT fuellen.
 ; Kodierung: eingebaut = Index, eigen = 8000h+Index.
+; Anzeigeliste fuer Kategorie ST_CAT in SCR_LIST fuellen. Kodierung je Wort:
+; eingebaut = Index, eigen = 8000h+Index, so passen beide Quellen in eine
+; Liste und open_detail/ draw_list unterscheiden nur am obersten Bit.
+; Ablauf: erst eingebaute Eintraege der Kategorie (ausser bei CAT_EIGENE),
+; dann eigene Rezepte, deren Kategorie-Ziffer passt (bei CAT_EIGENE alle).
+; Hoechstens 120 Eintraege (Schutzwert; SCR_LIST hat bis zum naechsten
+; Scratch Platz).
 build_list:
  push ax
  push bx
@@ -1472,6 +1638,8 @@ build_list:
  jne .done
 .own_loop_init:
  xor bx,bx
+; Eigene Rezepte durchsehen: Feld 0 (Ziffer 1..9) lesen und mit der
+; Kategorie vergleichen; Treffer mit 8000h-Markierung anhaengen.
 .own_loop:
  cmp bx,[ST_OWNCOUNT]
  jae .done
@@ -1521,6 +1689,8 @@ build_home_list:
  ret
 
 ; Anzahl Eintraege einer Kategorie AL -> AX (fuer Startseite)
+; Eintraege einer Kategorie AL zaehlen (Anzahl in Klammern auf der
+; Startseite): eingebaute plus eigene mit passender Ziffer.
 cat_count:
  push bx
  push cx
@@ -1583,6 +1753,14 @@ cat_count:
 ; ST_WV_DRAW=1 zeichnet ab ST_WV_X/Y, erste ST_WV_SKIP Zeilen
 ; werden uebersprungen, hoechstens ST_WV_MAX Zeilen gezeichnet.
 ; Rueckgabe AX=Zeilen gesamt.
+; Absatz wortweise umbrechen (Kern des Rezepttexts). Eingaben stehen in
+; ST_WV_*: Pufferposition/-laenge in BUF3, Kapazitaet ST_WV_CAP in Prozent,
+; Zeichnen ja/nein, Startposition, zu ueberspringende und hoechstens zu
+; zeichnende Zeilen. Lokale Variablen auf dem Stack: [bp-2] Leseposition,
+; [bp-4] Zeilenzahl, [bp-6] laufende Zeilenbreite in Prozent, [bp-8]/[bp-10]
+; Zeilenanfang/-ende, [bp-12]/[bp-14] Wort-anfang/-ende, [bp-16] Wortbreite,
+; [bp-18] gezeichnete Zeilen, [bp-20] Absatzende, [bp-22] Zeilennummer im
+; Absatz.
 wrap_para:
  push bp
  mov bp,sp
@@ -1613,6 +1791,11 @@ wrap_para:
  jne .word_loop
  call wrap_emit_line             ; Leerzeile
  jmp .finish
+; Wortschleife: Leerzeichen zwischen Woertern ueberspringen, dann ein Wort
+; abtasten und seine Prozentbreite summieren. Passt das Wort (plus 25
+; Prozent fuer das Trenn-Leerzeichen, Schaetzwert wie in char_width_pct)
+; nicht mehr in die Zeile, wird die Zeile ausgegeben und das Wort beginnt
+; neu.
 .word_loop:
  mov si,[ST_WV_PTR]
  add si,[bp-2]
@@ -1659,6 +1842,9 @@ wrap_para:
  mov ax,[bp-12]
  mov [bp-8],ax
  mov [bp-10],ax
+; Wort laenger als eine ganze Zeile: zeichenweise so viel abtrennen, wie in
+; die Kapazitaet passt (mindestens ein Zeichen, sonst bliebe die Schleife
+; stehen), Teilzeile ausgeben, Restbreite neu messen und erneut pruefen.
 .long_word:
  mov ax,[bp-16]
  cmp ax,[ST_WV_CAP]
@@ -1704,6 +1890,9 @@ wrap_para:
  mov [bp-10],ax
  mov word [bp-6],0
  jmp .long_word
+; Wort passt: an die laufende Zeile anhaengen (Breite und Zeilenende
+; fortschreiben) und mit dem naechsten Wort weiter. Am Absatzende wird die
+; letzte offene Zeile noch ausgegeben.
 .fits:
  cmp word [bp-6],0
  je .first_in_line
@@ -1734,6 +1923,10 @@ wrap_para:
  pop bp
  ret
 
+; Eine fertige Zeile ausgeben oder nur zaehlen. Gezeichnet wird nur, wenn
+; ST_WV_DRAW gesetzt ist, die globale Zeile (ST_T6 Zeilen vor dem Absatz
+; plus [bp-22]) nicht mehr im Uebersprung-Bereich liegt und ST_WV_MAX nicht
+; erreicht ist. Y ergibt sich aus gezeichneten Zeilen mal Zeilenhoehe.
 wrap_emit_line:
  push ax
  push bx
@@ -1774,6 +1967,10 @@ wrap_emit_line:
  ret
 
 ; Kapazitaet Prozent aus Pixelbreite AX -> ST_WV_CAP (GeoBibel-Formel)
+; Zeilenkapazitaet in Prozent aus der Pixelbreite AX: (Breite-30) mal 58
+; durch Punktgroesse, geklemmt auf 900..5200 Prozent. Die 30 Pixel sind
+; linker/rechter Rand, die Klemmwerte sind Schutzwerte fuer extreme Fenster;
+; zur 58 steht die Messung im Kommentar unten.
 compute_cap:
  push bx
  push cx
@@ -1811,6 +2008,8 @@ compute_cap:
 
 ; ---------------------------------------------------------- Detail aufbauen
 ; Ziel: DET_OFF Titel, +128 Info, +256 Text (alle NUL-terminiert)
+; NUL-Text aus Segment AX:SI nach BUF3:DI kopieren, hoechstens CX Zeichen,
+; immer NUL-terminiert.
 copy_str_to:                      ; AX=Quellsegment, SI=Quelle, DI=Ziel BUF3, CX=max
  push bx
  push si
@@ -1839,6 +2038,9 @@ copy_str_to:                      ; AX=Quellsegment, SI=Quelle, DI=Ziel BUF3, CX
  pop bx
  ret
 
+; Zeichen AL an den wachsenden Text bei ST_TMP anhaengen. Harte Grenze
+; DET_OFF+0F00h: darueber wird still verworfen statt in den naechsten
+; Scratch-Bereich zu schreiben.
 append_char:                      ; AL an ST_TMP anhaengen (Grenze DET+0xF00)
  push bx
  push es
@@ -1891,6 +2093,10 @@ append_buf:                       ; SI=Offset BUF3, CX=Laenge
 
 ; Semikolon-Liste als Zeilen anhaengen: SI/CX in BUF3, BL=1 mit "- ",
 ; BL=2 nummeriert "1. ", "2. " ...
+; Semikolon-Liste (Zutaten/Schritte) als einzelne Zeilen an ST_TMP
+; anhaengen: BL=1 mit "- " davor, BL=2 nummeriert "1. ", "2. " ... Leere
+; Eintraege (doppeltes Semikolon) werden uebersprungen, fuehrende
+; Leerzeichen abgeschnitten.
 append_semi_list:
  push bp
  mov bp,sp
@@ -1990,6 +2196,12 @@ append_semi_list:
  ret
 
 ; Detail fuer ST_DETAIL (kodiert) aufbauen
+; Detailansicht fuer ST_DETAIL (kodiert wie in der Liste) aufbauen: Titel
+; nach DET_OFF, Info nach +128, Text nach +256, alles NUL-terminiert in
+; BUF3. Eingebaut werden die drei Texte aus dem Rezeptpuffer kopiert (Text
+; enthaelt Zutaten und Zubereitung schon fertig formatiert). Eigen wird aus
+; den Feldern zusammengesetzt: Zutaten als "- "-Liste, Schritte nummeriert,
+; Tipp nur wenn vorhanden.
 build_detail:
  push ax
  push bx
@@ -2130,6 +2342,9 @@ copy_field_to:                    ; SI/CX Feld BUF3 -> DI Ziel BUF3 (max 120)
  pop ax
  ret
 
+; Eintrag AX oeffnen: Detail aufbauen, erst bei Erfolg in MODE_DETAIL
+; wechseln und von oben zeigen (ST_TOPREQ=1 meldet der View den
+; Moduswechsel).
 open_detail:                      ; AX=kodierter Index
  mov [ST_DETAIL],ax
  mov byte [ST_TOPREQ],1
@@ -2146,6 +2361,13 @@ open_detail:                      ; AX=kodierter Index
  ret
 
 ; ---------------------------------------------------------- Zeichnen
+; Gesamtes Bild zeichnen. Zuerst Fenstermasse und View-Ursprung echt messen
+; (GrGetWinBounds): CX/DX minus Ursprung ist die sichtbare Groesse;
+; unplausible Werte (unter 200x160 oder riesig) fallen auf 640x460 zurueck
+; (Startannahme). Danach Schrift-/Zeilenmasse aus der Breite ableiten (s.
+; u.), Scrollzustand mit der View abgleichen, Inhalt je Modus zeichnen,
+; Titel- und Fusszone fest darueberlegen, Rahmen ziehen und der View die
+; Dokumenthoehe melden.
 draw_all:
  ; Wiedereintritt abwehren: scroll_to (Aufruf) kann mitten im
  ; Zeichnen ein Expose ausloesen.
@@ -2283,6 +2505,8 @@ draw_all:
  call desired_top                ; ST_TOP so, dass Auswahl sichtbar
  mov ax,[ST_ORGY]
  mov [ST_PREVORG],ax
+; Weisser Grund ueber die ganze Ansicht, dann die zum Modus gehoerende
+; Zeichenroutine.
 .paint:
  mov al,COL_WHITE
  call set_color
@@ -2317,6 +2541,9 @@ draw_all:
  jmp .overlays
 .edit:
  call draw_edit
+; Feste Zonen: Titel oben und Status/Eingabe unten bekommen erst weissen
+; Grund, damit gescrollter Inhalt nicht durchscheint, dann ihren Text.
+; Rahmen 2 Pixel eingerueckt.
 .overlays:
  ; Feste Ueberlagerungen mit weissem Grund ueber dem Inhalt
  mov al,COL_WHITE
@@ -2352,6 +2579,8 @@ draw_all:
  ret
 .reentered:
  ret
+; Fehlerbildschirm bei ST_DATOK<>0: nur Titel und Grund (Speicher oder
+; beschaedigte Daten), keine weitere Bedienung.
 .error_screen:
  mov al,[ST_BODYFS]
  add al,5
@@ -2381,6 +2610,8 @@ draw_all:
 
 ; ST_TOP so waehlen, dass die Auswahl sichtbar ist (Listen) bzw.
 ; unveraendert lassen (Detail: Top ist die Scrollposition).
+; Obere Zeile so waehlen, dass die Auswahl sichtbar ist: Auswahl ueber dem
+; Fenster zieht ST_TOP hoch, unter dem Fenster (TOP+ROWS) schiebt ihn nach.
 desired_top:
  push ax
  push bx
@@ -2423,6 +2654,10 @@ desired_top:
 
 ; ST_TOP auf den Inhalt klemmen (Bild ab/Rollbalken koennen
 ; den Ursprung weiter schieben, als Zeilen da sind).
+; ST_TOP auf den Inhalt klemmen, wenn der Rollbalken den Ursprung weiter
+; geschoben hat, als Zeilen da sind: Hoechstwert ist Zeilenzahl minus
+; sichtbare Zeilen (ROWS), mindestens null; FRAC (Pixelrest) wird dann
+; geloescht.
 clamp_top:
  push ax
  push bx
@@ -2471,6 +2706,9 @@ clamp_top:
 ; Dokumenthoehe: Fensterhoehe plus die Zeilen, die nicht
 ; sichtbar sind, mal Zeilenhoehe. So laeuft der echte
 ; Rollbalken genau ueber den Inhalt.
+; Dokumenthoehe fuer den echten Rollbalken: Zeilen, die nicht sichtbar sind,
+; mal Zeilenhoehe, plus 460 Mindesthoehe, damit die View nicht ans Dokument
+; schrumpft (s. u.).
 doc_height:
  push ax
  push bx
@@ -2531,6 +2769,10 @@ doc_height:
 ; Rollbalken) ist kleiner - mit CX=ST_W schrumpfte die View
 ; bei jedem Zeichnen weiter (in Basebox gesehen, Backbuch
 ; hat dieselbe Lehre). Darum mindestens 640 und nur wachsen.
+; Dokumentgroesse der View melden, aber nur bei Aenderung (ST_PREVDOC),
+; sonst wuerde jedes Zeichnen die View stoeren. Bei Moduswechsel zuerst
+; Hoehe 1 melden, damit die View nach oben springt, dann die echte Hoehe
+; hinterher.
 doc_size_send:
  push ax
  push bx
@@ -2574,6 +2816,9 @@ doc_size_send:
  ret
 
 ; CX x DX an die Haupt-View (Chunk 0x28), Nachricht in Warteschlange
+; Groesse CX x DX als Nachricht 421Fh an die View (Chunk CH_VIEW) senden
+; (nicht aufrufen): Die View verarbeitet sie in ihrer Warteschlange, wir
+; warten nicht darauf.
 view_docsize:
  mov [ST_PREVDOC],dx
  push cx
@@ -2594,6 +2839,11 @@ view_docsize:
 ; FreeGEOS-Reihenfolge abgeleitet, SET_DOC_BOUNDS 0x421F ist
 ; belegt; Backbuch prueft denselben Kandidaten). PointDWord
 ; (x dword, y dword) auf dem Stack, SS:BP darauf, DX = 8.
+; Ansicht auf Dokument-Y AX scrollen, auf den Inhalt geklemmt. PointDWord (x
+; und y als Doppelworte) liegt auf dem Stack, SS:BP zeigt darauf, DX=8 ist
+; die Datenlaenge. Nachricht 4212h ist der Kandidat fuer SET_ORIGIN (siehe
+; Kommentar oben, nicht belegt wie 421Fh); Aufruf statt Senden (DI=80C0h),
+; damit sie sofort gilt.
 scroll_to:
  push bx
  push cx
@@ -2637,6 +2887,8 @@ scroll_to:
  ret
 
 ; AX = Nachricht, SI = Chunk im Interface-Block (aufrufen)
+; Nachricht AX an ein Interface-Objekt SI (Dialog/View im postbuild-
+; Objektbaum) aufrufen und auf Verarbeitung warten.
 ui_call:
  push bx
  push di
@@ -2651,6 +2903,7 @@ ui_call:
  ret
 
 ; Echtes Hilfefenster oeffnen (Dialog oeffnet sich selbst)
+; Echten Hilfe-Dialog oeffnen (INITIATE an CH_HELP_DLG);
 open_help:
  push ax
  push si
@@ -2663,6 +2916,11 @@ open_help:
 
 
 ; Menue-Knopf gedrueckt: DX = Chunk des Knopfes (postbuild.pl)
+; Menuepunkt oder echter Knopf gedrueckt: DX ist der Chunk des ausloesenden
+; Objekts (postbuild.pl). Zuerst die festen Menue-Chunks vergleichen, dann
+; den Knopfbereich BTN0..: (Chunk-BTN0)/4 ist der Knopf-Index 0..6 fuer
+; act_button. ; Aktionen, die nur in einem Modus gehen (Speichern, Haken,
+; Loeschen), melden sonst ehrlich im Status, warum nicht.
 menu_action:
  push es
  pop ds
@@ -2780,6 +3038,9 @@ menu_action:
 ; Version, JME-Logo (logo.inc, exakt aus dem PDF-Betrachter
 ; uebernommen), Beschreibung, Copyright - alles mittig, schwarz
 ; auf Dialoggrau, Berkeley.
+; Infobox zeichnen. ; Ablauf: Dialoggrau fuellen, Titel und Version mittig,
+; Logo, Beschreibung, Copyright - feste Y-Positionen und Schriftgroessen wie
+; im PDF-Betrachter (Gestaltungswerte).
 info_paint:
  push word [ST_ORGX]
  push word [ST_ORGY]
@@ -2879,6 +3140,8 @@ info_center:
  ret
 
 ; Zeilen des Detailtexts zaehlen (ohne Zeichnen) -> AX
+; Umbruchzeilen des Detailtexts ohne Zeichnen zaehlen (ST_WV_DRAW=0): fuer
+; Dokumenthoehe und Scroll-Klemmung.
 count_detail_lines:
  push bx
  push cx
@@ -2892,6 +3155,10 @@ count_detail_lines:
  pop bx
  ret
 
+; Titelzeile je Modus: Kategoriename, Such-/Einkaufs-/ Editor-Titel oder
+; Rezepttitel aus dem Detailpuffer, rot und groesser als der Text. Rechts
+; steht "Kochbuch" grau, aber nur, wenn es nicht mit dem Titel
+; zusammenstoesst (mindestens 40 Pixel Abstand, Erfahrungswert).
 draw_title:
  mov al,[ST_BODYFS]
  add al,5
@@ -2960,6 +3227,10 @@ draw_title:
  ret
 
 ; Auswahlbalken + Zeile: AX=Zeile auf Bildschirm (0..), BX=1 wenn gewaehlt
+; Auswahlbalken hinter Zeile AX zeichnen, wenn BX=1: helles Rechteck ueber
+; die Fensterbreite (6 Pixel Rand je Seite), Y aus Bildschirmzeile mal
+; Zeilenhoehe minus Pixelrest FRAC, damit der Balken beim Rollen mit den
+; Zeilen mitlaeuft.
 draw_row_bg:
  push ax
  push bx
@@ -2988,6 +3259,11 @@ draw_row_bg:
  pop ax
  ret
 
+; Startseite: 13 Kategorien ab ST_TOP, hoechstens ROWS+1 Zeilen (eine mehr
+; als sichtbar, fuer den Pixelrest beim Rollen). Name links, Anzahl in
+; Klammern in fester Spalte rechts (hoechstens x=390, sonst Fensterbreite
+; minus 90; Spaltenwerte sind Gestaltungswerte ohne Herleitung). Eigene
+; Rezepte zaehlen direkt aus ST_OWNCOUNT.
 draw_home:
  push bp
  mov bp,sp
@@ -3069,6 +3345,9 @@ draw_home:
  pop bp
  ret
 
+; Eintragsliste der Kategorie/Suche ab ST_TOP, gleiche Zeilenlogik wie die
+; Startseite. Titel kommt je nach 8000h-Markierung aus dem Rezeptpuffer
+; (text_bufz mit ST_TXSEG-Umschaltung) oder als Feld 1 des eigenen Rezepts.
 draw_list:
  push bp
  mov bp,sp
@@ -3144,6 +3423,9 @@ draw_list:
  mov ax,[ST_BUF3]
  mov [ST_TXSEG],ax
  ; Info (Gruppe/Portionen) grau dahinter, wenn Platz ist
+; Info-Spalte (Portionen/Zeit) nur bei echten Kategorien, breitem Fenster
+; und kurzem Titel, auf 24 Zeichen gekuerzt, damit sie nie unter den
+; Rollbalken oder Titel laeuft.
  cmp byte [ST_CAT],9
  jae .next
  cmp word [ST_W],560
@@ -3197,6 +3479,10 @@ draw_list:
  pop bp
  ret
 
+; Rezeptansicht: Nur ganz oben (ST_TOP=0) steht die Info-Zeile ueber dem
+; Text; die Textzone wird dafuer eine Zeile tiefer gelegt und danach
+; zurueckgesetzt. Gescrollt wird nur der Text gezeichnet, die Info ist
+; weggerollt.
 draw_detail:
  cmp word [ST_TOP],0
  jne .body_only
@@ -3224,6 +3510,11 @@ draw_detail:
 draw_detail_body:
  mov byte [ST_WV_DRAW],1
  ; Fallthrough in den gemeinsamen Lauf
+; Detailtext absatzweise umbrechen und zeichnen bzw. zaehlen (gemeinsamer
+; Lauf fuer draw_detail_body und Zaehlung). Absaetze trennt \n; kurze
+; Absaetze mit Doppelpunkt am Ende gelten als Ueberschrift ("Zutaten:") und
+; werden rot. ST_T6 zaehlt die Zeilen vor dem aktuellen Absatz, damit
+; wrap_emit_line global ueberspringen und positionieren kann.
 detail_body_run:
  push bp
  mov bp,sp
@@ -3242,6 +3533,10 @@ detail_body_run:
  mov [bp-4],ax
  mov word [bp-6],0
  mov word [ST_T6],0              ; Zeilen vor aktuellem Absatz
+; Absatzschleife: Absatzlaenge bis zum \n messen, Ueberschrift erkennen,
+; Umbruch-Parameter setzen (Skip = ST_TOP-1, weil die Info-Zeile als Zeile 0
+; zaehlt; Y aus schon sichtbaren Zeilen), wrap_para laufen lassen,
+; Zeilenzahl aufsummieren und zum naechsten Absatz weiterruecken.
 .para_loop:
  cmp word [bp-4],0
  je .done
@@ -3329,6 +3624,8 @@ detail_body_run:
  pop bp
  ret
 
+; Einkaufsliste wie die Eintragsliste; abgehakte Zeilen ("[x]") werden grau,
+; damit Erledigtes zuruecktritt.
 draw_shop:
  push bp
  mov bp,sp
@@ -3405,6 +3702,9 @@ draw_shop:
  ret
 
 ; Einkaufszeile AX -> SI/CX (ohne \n) in BUF3, CF=1 fehlt
+; Einkaufszeile AX heraussuchen: Zeilen der Reihe nach bis zum \n
+; ueberspringen, dann Laenge der Zielzeile messen. Rueckgabe SI/CX in BUF3
+; ohne \n, CF=1 wenn es sie nicht gibt.
 shop_line:
  push bx
  push dx
@@ -3455,6 +3755,9 @@ shop_line:
  pop bx
  ret
 
+; Editor-Ansicht: fuenf Hinweiszeilen (inklusive Kategorie-Nummern),
+; darunter die schon eingegebenen Felder Titel, Kategorie als Name und Info
+; in fester Spalte x=190 (Gestaltungswert), damit man den Fortschritt sieht.
 draw_edit:
  push bx
  push cx
@@ -3529,6 +3832,10 @@ draw_edit:
  pop bx
  ret
 
+; Fusszone: Statuszeile (eigener Text oder Modus-Hinweis aus hint_labels,
+; eine Stufe kleiner, mindestens 9 Punkt) und darunter das Eingabefeld mit
+; Rahmen, Beschriftung je Modus (Suche/Eintrag/Feldname) und Unterstrich-
+; Cursor.
 draw_bottom:
  push bp
  mov bp,sp
@@ -3622,6 +3929,10 @@ draw_bottom:
 
 ; ---------------------------------------------------------- Einkaufsliste
 ; Eintrag anhaengen: SI/CX Text in BUF3. CF=1 wenn voll.
+; Eintrag SI/CX an die Einkaufsliste anhaengen: auf 90 Zeichen begrenzt,
+; Platz gegen SHOP_MAX geprueft (Text plus "[ ] " und \n), dann als "[ ]
+; Text\n" geschrieben und Laenge/Anzahl fortgeschrieben. CF=1 heisst Liste
+; voll.
 shop_add:
  push ax
  push bx
@@ -3673,6 +3984,9 @@ shop_add:
  pop ax
  ret
 
+; Haken der ausgewaehlten Zeile umschalten: Zeichen an Position +1 zwischen
+; 'x' und Leerzeichen wechseln und sofort speichern; Speicherfehler meldet
+; der Status.
 shop_toggle:
  push ax
  push si
@@ -3706,6 +4020,9 @@ shop_toggle:
  pop ax
  ret
 
+; Ausgewaehlte Zeile loeschen: Rest der Liste byteweise vorziehen (vorwaerts
+; kopieren ist hier sicher, weil das Ziel vor der Quelle liegt),
+; Laenge/Anzahl kuerzen, Auswahl notfalls eine Zeile hochziehen, speichern.
 shop_delete:
  push ax
  push bx
@@ -3764,6 +4081,12 @@ shop_delete:
  ret
 
 ; Zutaten des aktuellen Details in Einkaufsliste uebernehmen
+; Zutaten des offenen Rezepts in die Einkaufsliste ueber-nehmen. Quelle je
+; nach Markierung: Zutaten-String des eingebauten Eintrags (Offset +6, FFFFh
+; heisst keine) oder Feld 3 des eigenen Rezepts; beides erst nach SCR_LINE
+; kopieren (hoechstens 240 Zeichen), damit das Zerlegen an Semikolons
+; einheitlich in BUF3 laeuft. Jeder Teil wird ein eigener shop_add; ist die
+; Liste voll, bleibt das schon Uebernommene und wird gespeichert.
 add_ingredients:
  push ax
  push bx
@@ -3938,6 +4261,10 @@ status_append_cs:
  ret
 
 ; Druckdatei KOCHEINK.TXT (CP850, CRLF) in DOCUMENT schreiben
+; Druckdatei KOCHEINK.TXT schreiben: Ueberschrift und Einkaufsliste aus BUF3
+; in den Detailpuffer umkodieren (GEOS-Zeichensatz nach CP850, \n wird
+; CR+LF), dann als ganze Datei in DOCUMENT schreiben. Kein direkter Druck,
+; weil das SDK keine Druck-API belegt (siehe Dateikopf).
 write_print_file:
  push ax
  push bx
@@ -4003,6 +4330,9 @@ write_print_file:
  pop ax
  ret
 
+; Ein Zeichen AL vom GEOS-Zeichensatz nach CP850 uebersetzen (Umlaute und
+; sz, dazu e-Akut); alles andere bleibt, weil ASCII in beiden Zeichensaetzen
+; gleich liegt.
 geos_to_cp850:                    ; AL -> AL
  cmp al,0x8a
  je .ae
@@ -4049,6 +4379,10 @@ geos_to_cp850:                    ; AL -> AL
 ; ---------------------------------------------------------- Suche
 ; Normalisieren: klein, ae/oe/ue/ss statt Umlauten.
 ; Quelle AX:SI NUL-terminiert -> Ziel DI in BUF3, max CX.
+; Text fuer die Suche normalisieren: Quelle AX:SI (NUL-Text) nach BUF3:DI,
+; hoechstens CX Zeichen. Kleinschreibung, Umlaute werden ae/oe/ue, sz wird
+; ss, damit man auch ohne Umlaut-Tasten findet. Die Zwei-Zeichen-Ersetzungen
+; pruefen die Grenze vor dem zweiten Zeichen erneut.
 normalize_str:
  push bx
  push si
@@ -4131,6 +4465,10 @@ normalize_str:
  ret
 
 ; Teilstring in BUF3: SI=Text, DI=Suchwort (beide NUL). CF=1 gefunden.
+; Teilstring suchen: aeussere Schleife rueckt die Start-position im Text SI
+; vor, innere vergleicht das Suchwort DI Zeichen fuer Zeichen. Leeres
+; Suchwort gilt als gefunden, Textende vor Wortende als nicht gefunden. CF=1
+; gefunden.
 contains_str:
  push ax
  push bx
@@ -4181,6 +4519,12 @@ contains_str:
  ret
 
 ; Suche ausfuehren: Eingabe -> SCR_NORM, Treffer in SCR_LIST
+; Suche ausfuehren: Eingabe normalisieren (SCR_NORM), dann alle eingebauten
+; Eintraege (Titel und Text, der Text enthaelt die Zutaten) und alle eigenen
+; Rezepte (Titel, Zutaten, Schritte) normalisiert in den Detailpuffer
+; kopieren und mit contains_str pruefen. Treffer landen kodiert wie in
+; build_list in SCR_LIST, hoechstens 120; danach zeigt die Liste sie als
+; CAT_SUCHE, Eingabe wird geleert.
 do_search:
  push ax
  push bx
@@ -4198,6 +4542,9 @@ do_search:
  mov es,[ST_BUF3]
  xor di,di                       ; Trefferzahl
  xor bx,bx                       ; eingebauter Index
+; Eingebaute Eintraege durchsuchen: erst Titel, bei Misserfolg den ganzen
+; Text; ein Treffer genuegt, der Eintrag wird einmal aufgenommen und die
+; Schleife geht weiter.
 .builtin_loop:
  cmp bx,ENTRY_COUNT
  jae .own_part
@@ -4364,6 +4711,9 @@ do_search:
  ret
 
 ; ---------------------------------------------------------- Eigenes Rezept
+; Neues eigenes Rezept beginnen: Feldpuffer loeschen (380h Byte ab ED_TITLE
+; decken alle sechs Felder ab), Feld 0, keine Kategorie, Editor-Modus,
+; Eingabe leer.
 start_edit:
  push es
  push di
@@ -4387,6 +4737,10 @@ start_edit:
  ret
 
 ; Aktuelles Eingabefeld in Feldpuffer uebernehmen, CF=1 ungueltig
+; Eingabezeile ins aktuelle Feld uebernehmen. Feldgrenzen: Titel/Info 60,
+; Zutaten 240, Anleitung 480, Tipp 120 Zeichen (Schutzwerte passend zu den
+; Feldpuffer-Abstaenden). Kategorie-Feld ist Sonderfall: genau eine Ziffer
+; 1..9, sonst CF=1 und der Aufrufer meldet den Fehler.
 store_field:
  push ax
  push bx
@@ -4464,6 +4818,9 @@ store_field:
  ret
 
 ; Feldpuffer in Eingabe laden (beim Zurueckblaettern)
+; Feldpuffer zurueck in die Eingabezeile laden (beim Vor-/ Zurueckblaettern
+; im Editor), Laenge mitzaehlen; Kategorie wird wieder zur einzelnen Ziffer
+; oder leerer Eingabe.
 load_field_input:
  push ax
  push bx
@@ -4528,6 +4885,9 @@ load_field_input:
  pop ax
  ret
 
+; Eingabe im Editor: Feld sichern, naechstes Feld laden; nach dem letzten
+; Feld (Tipp) wird gespeichert. Ungueltige Kategorie bleibt stehen und
+; meldet sich im Status.
 edit_next:
  call store_field
  jc .bad_cat
@@ -4555,6 +4915,12 @@ edit_prev:
 .done:
  ret
 
+; Eigenes Rezept speichern: aktuelles Feld sichern, Pflichtfelder (Titel,
+; Kategorie, Zutaten, Anleitung) pruefen, beschaedigte EIGEN.DAT nie
+; ueberschreiben, Platz grosszuegig mit 1200 Byte Reserve pruefen. Neuer
+; Datei zuerst die Kennung "KOCHBUCH1\n" geben, dann den Rekord
+; "@\n<kat>\n<titel>\n..." ueber append_char/ append_bufz anhaengen (ST_TMP
+; zeigt ans Dateiende im Puffer), Laenge/Anzahl fortschreiben und speichern.
 save_new_recipe:
  push ax
  push bx
@@ -4686,6 +5052,8 @@ save_new_recipe:
  pop ax
  ret
 
+; NUL-Text SI aus BUF3 an ST_TMP anhaengen (Feldinhalte beim Speichern); die
+; Grenze prueft append_char bei jedem Byte.
 append_bufz:                      ; SI NUL-Text BUF3 an ST_TMP
  push ax
  push si
@@ -4713,6 +5081,7 @@ go_home:
  call status_clear
  ret
 
+; Kategorie AL oeffnen: Liste neu bauen, Listenmodus, von oben zeigen.
 open_category:                    ; AL=Kategorie 0..12
  mov [ST_CAT],al
  mov byte [ST_TOPREQ],1
@@ -4722,6 +5091,9 @@ open_category:                    ; AL=Kategorie 0..12
  call status_clear
  ret
 
+; Auswahl oeffnen je Modus: Startseite oeffnet die Kategorie (Zeile 12 ist
+; Eigene), Liste oeffnet das Rezept aus SCR_LIST, Einkaufsliste schaltet den
+; Haken um.
 open_selected:
  cmp byte [ST_MODE],MODE_HOME
  je .home
@@ -4757,6 +5129,9 @@ open_selected:
  call shop_toggle
  ret
 
+; Zurueck (Esc/Knopf): Detail geht in seine Liste zurueck -bei Suche bleibt
+; SCR_LIST stehen, sonst wird die Kategorie neu gebaut, damit neue eigene
+; Rezepte auftauchen; alle anderen Modi gehen auf die Startseite.
 back_action:
  cmp byte [ST_MODE],MODE_DETAIL
  je .to_list
@@ -4783,6 +5158,9 @@ back_action:
  call go_home
  ret
 
+; Auswahl eine Zeile abwaerts, an der jeweiligen Obergrenze (13 Kategorien,
+; Listen-/Einkaufsanzahl) ist Schluss. Im Detail/Hilfe bedeutet Abwaerts:
+; drei Zeilen scrollen.
 sel_down:
  cmp byte [ST_MODE],MODE_DETAIL
  je .scroll_down
@@ -4824,6 +5202,8 @@ sel_down:
  mov byte [ST_TOPREQ],2
  ret
 
+; Auswahl eine Zeile aufwaerts bzw. im Detail drei Zeilen zurueckscrollen,
+; nie unter null.
 sel_up:
  cmp byte [ST_MODE],MODE_DETAIL
  je .scroll_up
@@ -4846,6 +5226,10 @@ sel_up:
  mov byte [ST_TOPREQ],2
  ret
 
+; Seite abwaerts: Auswahl um ROWS Zeilen weiter, auf den letzten Eintrag
+; geklemmt (leere Liste bleibt bei null); im Detail um ROWS-2 Zeilen
+; scrollen, damit zwei Zeilen als Anschluss sichtbar bleiben (mindestens
+; eine).
 page_down:
  mov byte [ST_TOPREQ],2
  cmp byte [ST_MODE],MODE_DETAIL
@@ -4933,6 +5317,8 @@ page_up:
 ; Zurueck, Suche, Einkauf, Einkauf+, Neu, Auf, Ab.
 ; Modus-Spezialaktionen stehen in den Menues (Haken/Loeschen/
 ; Speichern) und auf der Tastatur (Eingabe/Esc).
+; Echter Knopf AL (0..6) aus der Leiste unter der View: Zurueck, Suche,
+; Einkauf, Einkauf+, Neu, Auf, Ab.
 act_button:
  push ax
  cmp al,0
@@ -4985,6 +5371,14 @@ act_button:
 .done:
  pop ax
  ret
+; Tasten-Entprellung: AL=Zeichen, AH=Art (0 Funktion, 1 Buchstabe/Ziffer, 2
+; Satzzeichen). Die Uhrzeit wird in Hundertstelsekunden seit Mitternacht als
+; 32-Bit-Wert auf dem Stack gebildet (DOS 2Ch liefert Std/Min/Sek/100stel;
+; die Multiplikationen zerlegen das in Sekunden mal 100 plus Rest, ohne
+; Gleitkomma). Gleiche Taste zu schnell wiederholt wird verworfen:
+; Funktionstasten unter 35, Satzzeichen unter 15 Hundertsteln
+; (Erfahrungswerte der anderen Apps); Buchstaben nie, wegen
+; Doppelbuchstaben.
 debounce:
  push bp
  mov bp,sp
@@ -5050,6 +5444,11 @@ debounce:
  cmp ax,15
  jb .ignore
  jmp .accept
+; Steuertasten: Esc leert erst die Eingabe, dann zurueck; Eingabe wirkt je
+; Modus (Editor weiter, Einkauf Eintrag hinzufuegen oder Haken, Suche
+; starten, Auswahl oeffnen, im Detail blaettern); Rueckschritt loescht ein
+; Zeichen; Tab gilt im Editor wie Eingabe; Pfeile/Bild-Tasten bewegen
+; Auswahl oder Scrollposition.
 .func_key:
  cmp ax,35
  jb .ignore
@@ -5079,6 +5478,9 @@ debounce:
 
 ; Ist AL ein Eingabezeichen? CF=1 ja. (Buchstaben, Ziffern, Satzzeichen,
 ; GEOS-Umlaute; VC-Codes 90h..99h sind Funktionstasten)
+; Ist AL ein tippbares Zeichen? Druckbares ASCII 32..126 plus die GEOS-
+; Umlaute; alles darueber (VC-Codes der Funktionstasten) ist Steuerung. CF=1
+; heisst ja.
 is_input_char:
  cmp al,32
  jb .no
@@ -5108,6 +5510,12 @@ is_input_char:
  ret
 
 
+; Tastatur-Einsprung: DL Bit 0 markiert Loslassen und wird ignoriert, nur
+; Druecken zaehlt. Reihenfolge: Esc schliesst offene Infobox, F1 (CX=FF80h)
+; oeffnet die Hilfe, bei Datenfehler ist Schluss. Tippbare Zeichen gehen in
+; die Eingabe (mit Entprellung je Art), der Rest ist Steuerung. Leertaste
+; bei leerer Eingabe oeffnet die Auswahl bzw. blaettert im Detail, statt ein
+; Leerzeichen zu tippen.
 kbd_char:
  push es
  pop ds
@@ -5324,6 +5732,11 @@ kbd_char:
 .done:
  retf
 
+; Klick in die View: CX/DX von Fenster- in Dokument-koordinaten umrechnen
+; (Ursprung abziehen). Klicks in Status/Eingabe (unter TEXTBOT) und im
+; Editor tun nichts. In Listen ergibt (y-TEXTY+FRAC)/LH die Zeile; erster
+; Klick waehlt, Klick auf die Auswahl oeffnet bzw. hakt ab. Im Detail
+; blaettert die obere Haelfte zurueck, die untere vor.
 start_select:
  push es
  pop ds
@@ -5405,6 +5818,11 @@ start_select:
 .done:
  retf
 
+; Texte im GEOS-Zeichensatz (Umlaute als Bytewerte, siehe Dateikopf), viele
+; als Zahlenfolgen, damit kein Editor die Bytes umkodiert. Darunter
+; Kategorie-/Feld-/Hinweistabellen als Wortlisten fuer den Indexzugriff, der
+; Hilfetext, die Pfadkandidaten (C:, ohne Laufwerk, relativ) und die
+; Breitentabellen.
 ; ---------------------------------------------------------- Texte
 str_add_hint: db 'Einkauf+ geht im ge',0x9a,'ffneten Rezept.',0
 str_nur_shop: db 'Das geht in der Einkaufsliste.',0
@@ -5519,6 +5937,7 @@ shop_write_paths: dw path_shop1,path_shop3,0
 print_paths: dw path_print1,path_print3,0
 width_caps: db 58,53,58,58,53,49,62,58,27,31,58,49,71,58,62,53,62,58,53,49,58,58,76,58,58,49
 width_lower: db 44,44,40,44,44,22,44,44,22,22,44,22,67,44,44,44,44,27,40,22,44,40,58,40,40,40
+; Generierte Daten am Ende: Logo-Bitmap und komprimierte Rezepte.
 %include "logo.inc"   ; JME-Logo aus dem PDF-Betrachter
 %include "data.inc"
 G1_FINISH
