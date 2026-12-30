@@ -1,4 +1,4 @@
-Kochbuch 1.4 fuer GeoWorks 1
+Kochbuch 1.4.3 fuer GeoWorks 1
 ============================
 
 Installation
@@ -56,6 +56,21 @@ Kategorien fuer eigene Rezepte:
 1 Kalte Kueche, 2 Suppen, 3 Salate, 4 Saettigungsreiche
 Beilagen, 5 Gemuese, 6 Fleisch - Braten - Kurzgebratenes -
 Sossen, 7 Fischgerichte, 8 Eintopfe, 9 Desserts.
+
+Neu in 1.4.3: Echte Skalierung. Maximiert fuellen Ansicht
+und Inhalt jetzt das Fenster (1.4.2 blieb gleich gross und
+zentriert), Knoepfe unten, ab 920x540 Berkeley 18 Punkt.
+
+Neu in 1.4.2: Bildschirmfuellend waechst der Inhalt mit:
+ab 920x540 Ansicht Berkeley 18 statt 14 Punkt, Anzahl-
+und Info-Spalten ruecken nach rechts. Kleine Fenster wie
+1.4.1. Infobox nennt 106 statt 68 Rezepte, Version 1.4.2.
+
+Neu in 1.4.1: Nur die Infobox hat jetzt zusaetzlich die Zeile
+"Programmiert mit Hilfe von KI (Muse, ChatGPT und Claude)"
+unter Copyright und Autor; die Info-Ansicht ist dafuer etwas
+hoeher (420x270 statt 420x252). Alles andere unveraendert
+wie 1.4, Info zeigt Version 1.4.1.
 
 Neu in 1.4: groesseres Startfenster (70% x 70% der
 Arbeitsflaeche statt 60% x 60%), alle 13 Startzeilen und die
