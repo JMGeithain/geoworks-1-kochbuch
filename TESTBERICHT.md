@@ -1,4 +1,89 @@
-# Testbericht Kochbuch 1.4 für GeoWorks 1
+# Testbericht Kochbuch 1.4.3 für GeoWorks 1
+
+Stand: 30. Dezember 2026. Geprüft in Basebox mit
+GeoWorks 1.2.8 deutsch in einer eigenen Kopie der
+Referenzumgebung, Display :142, VGA 640x480
+(`device = VGA: 640x480 16 Farben`, `driver = VGA.GEO`).
+
+## Version 1.4.3 (30. Dezember 2026)
+
+- Johannes' Screenshots: 1.4.2 maximiert Inhalt gleiche
+  Größe zentriert, wuchs nicht mit. Ursache: View ohne
+  Expand-Bevorzugung (720x500 fest) und Dokumentgröße als
+  Rückkopplung. Fix: bevorzugte Größe 0x8000/0x8000
+  (Uki-Muster, Feld 0x2A=7), feste Dokumentgrenzen
+  10000x10000, Knopfleiste Expand-Breite 0x4014.
+- `KOCHBUCH.GEO`: 65.208 Byte, SHA256
+  `4686563d3859797737d968940a64dd7de5c6f1ef0fa7eee974be798ddbe868db`,
+  hashgleich `fertig/` und Basebox-`WORLD`. Host-Tests grün.
+- Basebox GeoWorks 1.2.8 SVGA 800x600 selbst angesehen:
+  Start, Alt+F10 maximiert Ansicht füllt Breite und Höhe,
+  Anzahlen rechts, Suche unten, Knöpfe am unteren Rand,
+  Datei-Menü, Info „Version 1.4.3“, 106 Rezepte, KI-Zeile,
+  ESC schließt nur Info. `vorschau/14-maximiert-143.png`.
+- Ehrliche Grenze: 800x600 bleibt unter 920x540, Berkeley
+  18 Punkt greift erst auf Johannes' großer Fläche;
+  Probevariante 1.4.2 hatte 18 Punkt ohne Überlauf gezeigt.
+  Retest maximiert auf seinem System entscheidet.
+- Nichts hochgeladen.
+
+## Version 1.4.2 (30. Dezember 2026)
+
+- Bildschirmfüllend mitwachsend: Ab 920×540 Ansicht
+  Berkeley 18 statt 14 Punkt, Anzahl-Spalte ohne
+  390er-Deckel ans rechte Fensterende, Listen-Info auf
+  max(390, halbe Breite), Editor-Wertspalte 280 statt
+  190, Titel/Status gedeckelt (Berkeley endet bei 18).
+  Infobox: „106 Rezepte“ statt 68, „Version 1.4.2“.
+- `KOCHBUCH.GEO`: 65.224 Byte, SHA256
+  `955d1945682f94d5026e2c020eb7fcdb7716fcb8217f96156e0aed9156cdce68`,
+  hashgleich mit `fertig/KOCHBUCH.GEO` und der in
+  Basebox getesteten Datei in `WORLD`. Host-Tests grün.
+- Basebox GeoWorks 1.2.8, SVGA 800×600: Startansicht,
+  Alt+F10 maximiert (Anzahlen rechts, nichts
+  abgeschnitten), Kategorie und Rezept maximiert,
+  Datei > Info über Kochbuch („Version 1.4.2“, „106
+  Rezepte“, KI-Zeile vollständig), Esc schließt nur die
+  Info. Screenshots `vorschau/08-maximiert.png`,
+  `vorschau/07-info.png`.
+- Ehrliche Grenze: GeoWorks 1 hat hier nur den
+  800×600-Treiber, die Ansicht bleibt unter 920×540,
+  die 18-Punkt-Stufe griff in der echten Datei darum
+  nicht. Geprüft wurde sie mit einer Probevariante
+  (gleicher Code, Schwelle nur für den Test gesenkt,
+  nicht ausgeliefert): Start/Liste/Rezept/Editor in
+  18 Punkt ohne Überlauf oder Überlagerung,
+  `vorschau/13-grossbild-18pt-probe.png`. Johannes'
+  System entscheidet die echte Großbild-Ansicht.
+- Offen: Retest auf Johannes' System (maximiert) und
+  Upload-Freigabe; nichts hochgeladen.
+
+## Version 1.4.1 (28. Dezember 2026)
+
+- Nur die Infobox: Unter Copyright/Autor steht jetzt
+  „Programmiert mit Hilfe von KI (Muse, ChatGPT und
+  Claude)“. Info-View dafür 420x270 statt 420x252
+  (`tools/postbuild.pl`), Zeile in Berkeley 10 Punkt mit
+  festem X-Anfang 39 (gemessene Breite 342 Pixel; in
+  12 Punkt und mit der Breiten-Schätztabelle lief sie
+  rechts aus der Box, in Basebox gesehen und korrigiert).
+  Alle übrigen Info-Inhalte, Logo, Esc/OK unverändert.
+- `KOCHBUCH.GEO`: 65.176 Byte, SHA256
+  `f7af7022883b20980becca3daa6bb03c923a5385d595f12d910f6dab370c1afe`,
+  hashgleich mit der in Basebox getesteten Datei in
+  `WORLD` und mit `fertig/KOCHBUCH.GEO`. Bau:
+  `SDK=~/workspace/pcgeos-1-sdk-v2 sh build.sh`
+  (Host-Tests bestanden, Daten/Hilfe unverändert erzeugt).
+- Basebox 640x480: App aus dem GeoManager (WORLD)
+  gestartet, Datei > Info über Kochbuch geöffnet,
+  Screenshot `vorschau/07-info.png`: „Version 1.4.1“,
+  KI-Zeile vollständig und mittig lesbar, nichts
+  abgeschnitten, OK-Knopf sichtbar. Esc schließt die
+  Info, erneut geöffnet, OK schließt sie (je Screenshot
+  im Testdrive belegt).
+- Offen: Retest auf Johannes' System und Upload-Freigabe;
+  nichts hochgeladen.
+
 
 Stand: 16. Dezember 2026 (spät). Geprüft in Basebox mit
 GeoWorks 1.2.8 deutsch in einer eigenen Kopie der

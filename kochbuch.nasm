@@ -1,5 +1,19 @@
 ; SPDX-License-Identifier: MIT
-; Kochbuch 1.4 fuer GeoWorks Ensemble 1.2 (pcgeos-1-sdk-v2)
+; Kochbuch 1.4.3 fuer GeoWorks Ensemble 1.2 (pcgeos-1-sdk-v2)
+; 1.4.3: Echte Skalierung (Johannes: 1.4.2 wuchs maximiert nicht mit):
+; View bevorzugte Groesse 0x8000 (Expand, Uki-Muster), feste grosse
+; Dokumentgrenzen 10000 statt Rueckkopplung, Knopfleiste Expand-Breite.
+; 1.4.2: Maximiert/bildschirmfuellend waechst der Inhalt mit:
+; ab 920x540 Berkeley 18 statt 14 Punkt (groesste Bitmap-
+; Stufe), Anzahl- und Info-Spalten ruecken mit der Fenster-
+; breite nach rechts, Editor-Felder ebenfalls. Kleine Fenster
+; unveraendert wie 1.4.1. Infobox nennt 106 statt 68 Rezepte.
+; 1.4.1: Nur die Infobox bekommt zusaetzlich die Zeile
+; "Programmiert mit Hilfe von KI (Muse, ChatGPT und Claude)"
+; unter Copyright/Autor; dafuer waechst die Info-View in
+; tools/postbuild.pl von 252 auf 270 Pixel Hoehe. Alle uebrigen
+; Info-Inhalte, das Logo, ESC/OK und das Programm bleiben
+; unveraendert wie 1.4.
 ; 1.4: groesseres Startfenster (Johannes: Fenster startet
 ; etwas zu klein, Hinweiszeile rechts abgeschnitten) -
 ; Fenstergroessen-Hinweis in tools/postbuild.pl jetzt
@@ -2425,6 +2439,16 @@ draw_all:
  cmp word [ST_W],760
  jb .fs_done
  mov byte [ST_BODYFS],14
+ ; 1.4.3 bildschirmfuellend: Berkeley gibt es als Bitmap
+ ; in 9/10/12/14/18 Punkt; erst ab grosser Flaeche
+ ; (920x540, z. B. maximiert auf 1024er-Flaeche;
+ ; Startfenster 70% bleibt darunter) die 18er-Stufe,
+ ; damit Start- und kleine Fenster wie bisher aussehen.
+ cmp word [ST_W],920
+ jb .fs_done
+ cmp word [ST_H],540
+ jb .fs_done
+ mov byte [ST_BODYFS],18
 .fs_done:
  cmp word [ST_H],300
  jae .fs_ok
@@ -2436,9 +2460,9 @@ draw_all:
  jae .lo_ok
  mov byte [ST_BODYFS],9
 .lo_ok:
- cmp byte [ST_BODYFS],16
+ cmp byte [ST_BODYFS],18
  jbe .hi_ok
- mov byte [ST_BODYFS],16
+ mov byte [ST_BODYFS],18
 .hi_ok:
  mov al,[ST_BODYFS]
  mov [ST_FSIZE],al
@@ -2750,9 +2774,7 @@ doc_height:
 .extra:
  mov bx,[ST_LH]
  mul bx
- add ax,460                      ; nie unter Starthoehe: die View
-                                 ; passt ihre Hoehe sonst ans
-                                 ; Dokument an und schrumpft weiter
+ add ax,460                      ; Mindesthoehe wie bisher
  mov [ST_DOCH],ax
  pop dx
  pop cx
@@ -2781,14 +2803,9 @@ doc_size_send:
  push si
  push bp
  push di
- mov ax,[ST_W]
- cmp ax,640
- jae .w_min
- mov ax,640
-.w_min:
- cmp ax,[ST_DOCW]
- jbe .w_ok
- mov [ST_DOCW],ax
+ mov word [ST_DOCW],10000        ; 1.4.3: feste grosse Dokument-
+                                 ; grenzen, keine Rueckkopplung mit
+                                 ; der sichtbaren Groesse
 .w_ok:
  mov al,[ST_TOPREQ]
  and al,0x7f
@@ -2799,11 +2816,11 @@ doc_size_send:
  call view_docsize
  mov word [ST_PREVDOC],0
 .check:
- mov ax,[ST_DOCH]
+ mov ax,10000
  cmp ax,[ST_PREVDOC]
  je .done
  mov cx,[ST_DOCW]
- mov dx,[ST_DOCH]
+ mov dx,10000
  call view_docsize
 .done:
  pop di
@@ -3034,7 +3051,7 @@ menu_action:
  call redraw_full
  retf
 
-; Info-Dialog zeichnen wie PDF-Betrachter (420x252): Titel,
+; Info-Dialog zeichnen wie PDF-Betrachter (420x270): Titel,
 ; Version, JME-Logo (logo.inc, exakt aus dem PDF-Betrachter
 ; uebernommen), Beschreibung, Copyright - alles mittig, schwarz
 ; auf Dialoggrau, Berkeley.
@@ -3120,6 +3137,25 @@ info_paint:
  call info_center
  mov word [ST_TY],230
  call text_str
+ ; KI-Zeile (1.4.1) als letzte Zeile unter dem Autor. Sie ist
+ ; mit 56 Zeichen laenger als alle bisherigen Info-Zeilen: In
+ ; 12 Punkt wie Copyright/Autor laeuft sie rechts aus der
+ ; 420 Pixel breiten Info-View heraus (in Basebox gesehen),
+ ; darum 10 Punkt wie die Beschreibungszeilen. Auch die
+ ; Zentrierung ueber info_center geht hier nicht, weil die
+ ; Breiten-Schaetztabelle diese Zeile deutlich zu schmal
+ ; schaetzt und sie dann rechts abgeschnitten wuerde; der
+ ; X-Anfang ist darum fest auf die in Basebox gemessene
+ ; wirkliche Breite abgestimmt: Die Zeile ist in 10 Punkt
+ ; 342 Pixel breit (Basebox-Messung), Anfang 39 = (420-342)/2.
+ ; Die Info-View ist dafuer 18 Pixel hoeher (420x270 statt
+ ; 420x252, siehe tools/postbuild.pl), damit nichts abgeschnitten
+ ; wird und der Abstand zum unteren Rand wie bisher bleibt.
+ mov byte [ST_FSIZE],10
+ mov si,str_info_ki
+ mov word [ST_TX],39
+ mov word [ST_TY],250
+ call text_str
  pop word [ST_H]
  pop word [ST_W]
  pop word [ST_ORGY]
@@ -3162,6 +3198,10 @@ count_detail_lines:
 draw_title:
  mov al,[ST_BODYFS]
  add al,5
+ cmp al,18
+ jbe .title_fs_ok
+ mov al,18              ; Berkeley endet bei 18 Punkt
+.title_fs_ok:
  mov [ST_FSIZE],al
  mov byte [ST_TCOL],COL_RED
  mov word [ST_TX],10
@@ -3261,8 +3301,8 @@ draw_row_bg:
 
 ; Startseite: 13 Kategorien ab ST_TOP, hoechstens ROWS+1 Zeilen (eine mehr
 ; als sichtbar, fuer den Pixelrest beim Rollen). Name links, Anzahl in
-; Klammern in fester Spalte rechts (hoechstens x=390, sonst Fensterbreite
-; minus 90; Spaltenwerte sind Gestaltungswerte ohne Herleitung). Eigene
+; Klammern rechts (Fensterbreite minus 90, seit 1.4.3 ohne
+; 390er-Deckel, damit sie maximiert mitwandern). Eigene
 ; Rezepte zaehlen direkt aus ST_OWNCOUNT.
 draw_home:
  push bp
@@ -3308,10 +3348,7 @@ draw_home:
  ; Anzahl rechts (feste Spalte)
  mov byte [ST_TCOL],COL_DGREY
  mov ax,[ST_W]
- sub ax,90
- cmp ax,390
- jbe .count_x
- mov ax,390
+ sub ax,90              ; 1.4.3: Anzahl ans rechte Fensterende
 .count_x:
  mov bx,[ST_TX]
  add bx,24
@@ -3430,9 +3467,15 @@ draw_list:
  jae .next
  cmp word [ST_W],560
  jb .next
- cmp word [ST_TX],380
+ mov ax,[ST_W]          ; 1.4.3: Info-Spalte max(390, halbe Breite)
+ shr ax,1
+ cmp ax,390
+ jae .info_x
+ mov ax,390
+.info_x:
+ cmp [ST_TX],ax
  jae .next
- mov word [ST_TX],390
+ mov [ST_TX],ax
  mov byte [ST_TCOL],COL_DGREY
  mov es,[ST_ESEG]
  mov bx,[ST_EOFF]
@@ -3801,7 +3844,7 @@ draw_edit:
  mov word [ST_TX],14
  mov si,str_f_titel
  call text_str
- mov word [ST_TX],190
+ call edit_field_x
  mov si,ED_TITLE
  call text_bufz
  mov ax,[ST_LH]
@@ -3809,7 +3852,7 @@ draw_edit:
  mov word [ST_TX],14
  mov si,str_f_kat
  call text_str
- mov word [ST_TX],190
+ call edit_field_x
  cmp byte [ST_EDITCAT],0
  je .no_cat
  xor bh,bh
@@ -3824,12 +3867,22 @@ draw_edit:
  mov word [ST_TX],14
  mov si,str_f_info
  call text_str
- mov word [ST_TX],190
+ call edit_field_x
  mov si,ED_INFO
  call text_bufz
  pop si
  pop cx
  pop bx
+ ret
+
+; Editor-Wertspalte: 190 normal, 280 bildschirmfuellend
+; (18 Punkt), damit Beschriftung und Wert nicht kollidieren.
+edit_field_x:
+ mov word [ST_TX],190
+ cmp byte [ST_BODYFS],18
+ jb .done
+ mov word [ST_TX],280
+.done:
  ret
 
 ; Fusszone: Statuszeile (eigener Text oder Modus-Hinweis aus hint_labels,
@@ -3846,6 +3899,10 @@ draw_bottom:
  ; Status
  mov al,[ST_BODYFS]
  dec al
+ cmp al,14
+ jbe .sfs_hi_ok
+ mov al,14              ; Status bleibt eine Stufe kleiner
+.sfs_hi_ok:
  cmp al,9
  jae .sfs_ok
  mov al,9
@@ -5828,14 +5885,16 @@ str_add_hint: db 'Einkauf+ geht im ge',0x9a,'ffneten Rezept.',0
 str_nur_shop: db 'Das geht in der Einkaufsliste.',0
 str_nur_edit: db 'Speichern geht beim neuen Rezept.',0
 str_kochbuch: db 75,111,99,104,98,117,99,104,0
-str_info_version: db 'Version 1.4 f',0x9f,'r GeoWorks Ensemble 1.*',0
-str_info1: db '68 Rezepte in neun Kategorien, dazu',0
+str_info_version: db 'Version 1.4.3 f',0x9f,'r GeoWorks Ensemble 1.*',0
+str_info1: db '106 Rezepte in neun Kategorien, dazu',0
 str_info2: db 'Men',0x9f,'vorschl',0x8a,'ge, Gew',0x9f,'rz- und Kr',0x8a,'uterkunde.',0
 str_info3: db 'Einkaufsliste mit Druckdatei, eigene Rezepte',0
 str_info4: db 'wachsen in DOCUMENT\KOCHBUCH\EIGEN.DAT.',0
 str_info5: db 'Hilfe: Men',0x9f,' Hilfe oder Taste F1.',0
 str_info_copy: db '2026 ',0xa9,' by M',0x9a,'llerjaner',0
 str_info_author: db 'Johannes M',0x9a,'ller, Syhra',0
+; KI-Zeile der Infobox, Wortlaut exakt wie von Johannes vorgegeben.
+str_info_ki: db 'Programmiert mit Hilfe von KI (Muse, ChatGPT und Claude)',0
 str_hilfe: db 72,105,108,102,101,0
 str_suche_titel: db 83,117,99,104,101,0
 str_einkauf_titel: db 69,105,110,107,97,117,102,115,108,105,115,116,101,0

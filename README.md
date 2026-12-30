@@ -1,4 +1,4 @@
-# Kochbuch 1.4 für GeoWorks 1
+# Kochbuch 1.4.3 für GeoWorks 1
 
 Kochbuch-App für GeoWorks 1 (Ensemble 1.2), gebaut mit dem
 pcgeos-1-sdk-v2, analog zum Backbuch. Alle Texte in Berkeley
@@ -6,7 +6,7 @@ pcgeos-1-sdk-v2, analog zum Backbuch. Alle Texte in Berkeley
 
 ## Installation
 
-1. `fertig/KOCHBUCH.GEO` (65.096 Byte) nach `GEOWORKS\WORLD` kopieren
+1. `fertig/KOCHBUCH.GEO` (65.208 Byte) nach `GEOWORKS\WORLD` kopieren
    und eine vorhandene ältere Fassung damit ersetzen.
 2. GeoWorks starten, im GeoManager `WORLD` öffnen und das
    Kochbuch-Symbol (Topf über offenem Buch) doppelt anklicken.
@@ -38,6 +38,39 @@ Dazu 6 Menüvorschläge (komplette Menüs aus den vorhandenen
 Rezepten, mit Ablaufplan), eine Gewürzkunde mit 16 Einträgen
 und eine Kräuterkunde mit 16 Einträgen. Zusammen 106
 eingebaute Einträge.
+
+## Neu in 1.4.3
+
+Echte Skalierung: Johannes meldete, 1.4.2 wachse maximiert
+nicht mit (Inhalt gleiche Größe, zentriert). Die Haupt-View
+hat jetzt die Expand-Bevorzugung 0x8000 (Uki-Muster), feste
+große Dokumentgrenzen statt Rückkopplung mit der sichtbaren
+Größe und die Knopfleiste Expand-Breite. Maximiert füllen
+Ansicht und Inhalt jetzt das Fenster, Knöpfe unten; ab
+920×540 Ansicht Berkeley 18 Punkt wie 1.4.2. Johannes hat
+1.4.3 auf seinem System bestätigt („phantastisch geworden.
+Alles gut.“) und den Upload freigegeben.
+
+## Neu in 1.4.2
+
+Bildschirmfüllend passt sich der Inhalt jetzt an: Ab
+920×540 Pixel Ansicht (z. B. maximiert auf einer
+1024er-Fläche) wächst die Berkeley-Schrift von 14 auf
+18 Punkt (größte Bitmap-Stufe), Anzahl- und Info-Spalten
+rücken mit der Fensterbreite nach rechts und die
+Editor-Wertspalte ebenfalls. Start- und kleine Fenster
+sehen aus wie 1.4.1. Die Infobox nennt jetzt 106 statt
+68 Rezepte und zeigt „Version 1.4.2“.
+
+## Neu in 1.4.1
+
+Nur die Infobox: Unter Copyright und Autor steht jetzt
+zusätzlich „Programmiert mit Hilfe von KI (Muse, ChatGPT und
+Claude)“. Dafür ist die Info-Ansicht 18 Pixel höher
+(420×270 statt 420×252, auch bei 640×480 vollständig
+sichtbar). Alle übrigen Info-Inhalte, das Logo, Esc/OK,
+Hilfe, Menüs, Knöpfe, Rollbalken und die Daten bleiben
+unverändert wie in 1.4; die Info zeigt „Version 1.4.1“.
 
 ## Neu in 1.4
 

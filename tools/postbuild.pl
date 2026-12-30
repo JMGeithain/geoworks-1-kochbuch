@@ -1,5 +1,5 @@
 #!/usr/bin/perl
-# Nachbearbeitung fuer Kochbuch 1.4 (GeoWorks 1, Ensemble-1.2-Profil des
+# Nachbearbeitung fuer Kochbuch 1.4.3 (GeoWorks 1, Ensemble-1.2-Profil des
 # pcgeos-1-sdk-v2). Das SDK baut nur ein minimales Fenster (Primary, Titel,
 # View). Dieses Skript ersetzt danach die Ressource 3 (den Interface-Block)
 # durch einen erweiterten, echten Objektbaum der Oberflaeche:
@@ -163,7 +163,8 @@ die "Interface-Block weicht von der SDK-Ausgabe ab - Annahme gebrochen\n"
 #   0x8A unsichtbare Gruppe fuer den Info-Dialog
 #   0x8C Info-Dialog (GenSummons)      0x8E Moniker dazu
 #   0x90 Hinweise des Info-Dialogs
-#   0x92 Info-View 420x252 (Ausgabe an den Prozess)
+#   0x92 Info-View 420x270 (Ausgabe an den Prozess; seit 1.4.1
+#        18 Pixel hoeher fuer die KI-Zeile in der Infobox)
 #   0x94 Antwortleiste des Info-Dialogs   0x96 Hinweise dazu
 #   0x98 OK-Knopf (0x0C10 an Prozess)  0x9A Moniker "OK"
 #   0x9C Hinweise des OK-Knopfs (Standard-Knopf)
@@ -212,8 +213,8 @@ $chunks{0x26} = [text_moniker($g->{long_name}), 2];
 {
     my $v = base(75, sibling => [0xa6, SAME_BLOCK], hints => 0x2a);
     $v .= "\0" x (71 - length($v));
-    my %f = (0x20 => 1, 0x24 => 1, 0x2a => 15, 0x2e => 0xf830, 0x30 => 0x8080,
-             0x32 => 720, 0x34 => 500, 0x36 => 10000, 0x38 => 10000,
+    my %f = (0x20 => 1, 0x24 => 1, 0x2a => 7, 0x2e => 0xf830, 0x30 => 0x8080,
+             0x32 => 0x8000, 0x34 => 0x8000, 0x36 => 10000, 0x38 => 10000, 0x42 => 0x22,
              0x3a => 10, 0x3c => 18, 0x3e => 20, 0x40 => 15, 0x44 => 0x1000);
     set16(\$v, $_, $f{$_}) for keys %f;
     substr($v, 0x46, 1) = pack('C', 1);
@@ -341,7 +342,10 @@ $chunks{0x84} = [moniker("Schlie\xa7en", 0xfe), 2];
 # Info-Dialog wie in der BeispielApp 2.4 (ueber Net/Backbuch): GenSummons
 # (Ordinal 84) in einer unsichtbaren Gruppe (Attribut 0x0C) unter der
 # Primary; die Gruppe ist letztes Kind der Primary (Geschwister
-# 0x25 = Primary|1). Innen eine GenView fester Groesse 420x252, deren
+# 0x25 = Primary|1). Innen eine GenView fester Groesse 420x270
+# (bis 1.4: 420x252; 1.4.1 braucht 18 Pixel mehr Hoehe fuer die
+# zusaetzliche KI-Zeile unter Copyright/Autor, damit sie bei
+# 640x480 vollstaendig sichtbar bleibt), deren
 # Ausgabe der Prozess zeichnet (Name, Version, Text), darunter die
 # Antwortleiste mit OK als Standard-Knopf (Hinweis 0x4003, Moniker-
 # Byte 0xFE = Abbruch-Knopf, damit Esc schliesst, Beschleuniger
@@ -359,8 +363,8 @@ $chunks{0x90} = [pack('v4', 0x401d, 4, 0x402a, 4), 2];
     # damit das Info-Fenster nicht waechst.
     my $v = base(75, sibling => [0x94, SAME_BLOCK]);
     $v .= "\0" x (71 - length($v));
-    my %f = (0x20 => 1, 0x24 => 1, 0x2a => 15, 0x2e => 0x8000,
-             0x32 => 420, 0x34 => 252, 0x36 => 420, 0x38 => 252,
+    my %f = (0x20 => 1, 0x24 => 1, 0x2a => 7, 0x2e => 0x8000,
+             0x32 => 420, 0x34 => 270, 0x36 => 420, 0x38 => 270,
              0x3a => 10, 0x3c => 10, 0x3e => 20, 0x40 => 15, 0x44 => 0x1000);
     set16(\$v, $_, $f{$_}) for keys %f;
     substr($v, 0x46, 1) = pack('C', 1);
@@ -391,7 +395,7 @@ my @btn_labels = ("Zur\x9fck", 'Suche', 'Einkauf', 'Einkauf+',
 $chunks{0xa6} = [base(80, sibling => [0x2c, SAME_BLOCK],
                       child => [0xaa, SAME_BLOCK], hints => 0xa8)
                  . pack('C', 2), 3];
-$chunks{0xa8} = [pack('vv', 0x402b, 4), 2];
+$chunks{0xa8} = [pack('v4', 0x402b, 4, 0x4014, 4), 2];
 for my $i (0..6) {
     my $th = 0xaa + 4*$i;
     my $sib = $i < 6 ? $th + 4 : 0xa7;   # 0xa7 = Leiste|1
